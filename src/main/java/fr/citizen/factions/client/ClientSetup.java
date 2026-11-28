@@ -34,6 +34,7 @@ public final class ClientSetup {
         modBus.addListener(BondHud::register);
         modBus.addListener(HpHud::register);
         NeoForge.EVENT_BUS.addListener(HpHud::onLayer);
+        NeoForge.EVENT_BUS.addListener(EggTooltip::onTooltip);
         Network.clientHpHandler = p -> Minecraft.getInstance().execute(() -> HpHud.update(p));
         Network.clientBondHandler = p -> Minecraft.getInstance().execute(() -> BondHud.update(p));
         Network.clientPrimordialHandler = p -> {

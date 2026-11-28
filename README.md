@@ -90,6 +90,12 @@ Un dragon apprivoisé (ou primordial) ne meurt plus : il reste au sol dans la po
 invulnérable, jusqu'à ce qu'un **Dragonnier ou un Chasseur de dragon** le sauve (clic droit avec une **pomme dorée**,
 consommée ; il revient avec 25 % de vie). Propriétaire, couleur, statut primordial et **lien** sont conservés. Section `[aterre]`.
 
+## Œufs par faction
+
+- Infobulle : « ☠ Corrompu — Réservé aux Chasseurs de dragon » (gris, cuivre, noir) ou « ✦ Dragonnier — Réservé aux Dragonniers ».
+- Œufs posés : fumée rouge sombre (corrompus) ou étincelles bleu clair (Dragonniers).
+- Liste des œufs corrompus : `corruptedEggItems` dans la config.
+
 ## Interface
 
 Touche **U** (modifiable : Options > Commandes > Citizen Factions) ou `/factions`.
