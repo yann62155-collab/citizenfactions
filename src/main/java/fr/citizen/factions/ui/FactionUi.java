@@ -373,7 +373,7 @@ public final class FactionUi {
         if (ds.isEmpty()) b.m("Aucun dragon lié. Le lien se crée et grandit en montant votre dragon.");
         long now = s.now();
         for (DragonRecord d : ds) {
-            double v = BondMath.effective(d.bond(t), now, env.bond());
+            double v = d.bondNow(t, now, env.bond());
             b.line(d.displayName(), "h", "");
             b.n(d.speciesLabel() + (d.variant().isBlank() ? "" : " — " + d.variant()) + (d.corrupted() ? "  (corrompu)" : "")
                     + "  —  stade " + d.stage());
@@ -553,7 +553,7 @@ public final class FactionUi {
     }
 
     private String dragonLine(DragonRecord d, UUID player) {
-        double v = BondMath.effective(d.bond(player), s.now(), env.bond());
+        double v = d.bondNow(player, s.now(), env.bond());
         return d.displayName() + (d.corrupted() ? " (corrompu)" : "") + " — lien " + BondMath.percent(v) + " (" + BondMath.tier(v) + ")";
     }
 

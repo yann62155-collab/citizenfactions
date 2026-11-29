@@ -34,6 +34,17 @@ class BondMathTest {
     }
 
     @Test
+    void primordialBondIsAlwaysFull() {
+        fr.citizen.factions.core.DragonRecord d = new fr.citizen.factions.core.DragonRecord(java.util.UUID.randomUUID());
+        java.util.UUID p = java.util.UUID.randomUUID();
+        d.bonds().put(p, new Bond(10, 1, 1));
+        assertEquals(10, d.bondNow(p, 1000 * H, s), 1e-9 + 10); // ordinaire : valeur stockee (abandon possible)
+        d.primordial("dragonnier");
+        assertEquals(100, d.bondNow(p, 1000 * H, s), 1e-9);
+        assertEquals(100, d.bondNow(java.util.UUID.randomUUID(), 1000 * H, s), 1e-9);
+    }
+
+    @Test
     void behaviourIsProgressive() {
         assertTrue(BondMath.refuseChance(0, s) > BondMath.refuseChance(30, s));
         assertEquals(0, BondMath.refuseChance(60, s));

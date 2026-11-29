@@ -70,6 +70,7 @@ public final class BondSystem {
 
     /** Lien actuel (abandon compris) d'un joueur avec ce dragon charge. */
     public double bondOf(Entity dragon, UUID player) {
+        if (Primordial.of(dragon) != null) return 100; // un primordial est toujours pleinement lie
         Bond b = readBonds(dragon).get(player);
         return BondMath.effective(b == null ? Bond.NONE : b, System.currentTimeMillis(), Config.bond());
     }
@@ -156,7 +157,7 @@ public final class BondSystem {
 
             Map<UUID, Bond> bonds = readBonds(dragon);
             Bond old = bonds.getOrDefault(p.getUUID(), Bond.NONE);
-            Bond nb = BondMath.ride(old, now, 1000L, settings);
+            Bond nb = Primordial.of(dragon) != null ? new Bond(100, now, now) : BondMath.ride(old, now, 1000L, settings);
             writeBond(dragon, p.getUUID(), nb);
             double value = nb.value();
             DragonRecord rec = sync(dragon);

@@ -46,6 +46,12 @@ public final class DragonRecord {
 
     public Bond bond(UUID player) { return bonds.getOrDefault(player, Bond.NONE); }
 
+    /** Lien actuel d'un joueur ; toujours 100 % pour un dragon primordial. */
+    public double bondNow(UUID player, long now, BondSettings s) {
+        if (!primordial.isBlank()) return 100;
+        return BondMath.effective(bond(player), now, s);
+    }
+
     public void describe(String species, String variant, boolean corrupted, String customName, UUID owner, int stage) {
         this.species = species == null ? "" : species;
         this.variant = variant == null ? "" : variant;
