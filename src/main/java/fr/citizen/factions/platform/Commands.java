@@ -419,7 +419,7 @@ public final class Commands {
         line(c, "Position : " + d.dimension() + " " + d.x() + " " + d.y() + " " + d.z() + " (" + date(d.lastSeen()) + ")", ChatFormatting.GRAY);
         if (d.bonds().isEmpty()) line(c, "Aucun lien.", ChatFormatting.GRAY);
         for (Map.Entry<UUID, Bond> e : d.bonds().entrySet()) {
-            double v = BondMath.effective(e.getValue(), System.currentTimeMillis(), Config.bond());
+            double v = d.bondNow(e.getKey(), System.currentTimeMillis(), Config.bond());
             line(c, " - " + rt.nameOf(e.getKey()) + " : " + BondMath.percent(v) + " (" + BondMath.tier(v) + "), dernière monte " + date(e.getValue().lastRide()),
                     ChatFormatting.YELLOW);
         }
@@ -427,7 +427,7 @@ public final class Commands {
     }
 
     private static String dragonText(DragonRecord d, UUID player) {
-        double v = BondMath.effective(d.bond(player), System.currentTimeMillis(), Config.bond());
+        double v = d.bondNow(player, System.currentTimeMillis(), Config.bond());
         return d.displayName() + (d.corrupted() ? " (corrompu)" : "") + " — lien " + BondMath.percent(v) + " — " + d.uuid();
     }
 

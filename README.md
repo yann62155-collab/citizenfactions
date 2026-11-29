@@ -53,6 +53,7 @@ les sauvegardes existantes reçoivent ce droit automatiquement pour le grade le 
 | Base Ice and Fire | dragon de glace **Blanc** | dragon de foudre **Noir** |
 | Souffle | accompagné de **flammes bleues**, embrase les cibles | accompagné de **flammes rouges**, embrase les cibles |
 | Taille, vie, dégâts, vitesse, armure | ×2 | ×2 |
+| Lien | toujours 100 % | toujours 100 % |
 
 Tous les multiplicateurs sont réglables dans la section `[primordial]` de la config.
 La taille passe par un mixin sur `EntityDragonBase.getRenderSize/getScale` (Ice and Fire calcule lui-même la taille de ses dragons) ;
