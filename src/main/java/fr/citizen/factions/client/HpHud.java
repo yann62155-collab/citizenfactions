@@ -9,6 +9,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.fml.ModList;
 
 /** Remplace les coeurs par un compteur de PV (« 4321 / 5000 ») a la place exacte des coeurs vanilla. */
 public final class HpHud {
@@ -18,6 +19,12 @@ public final class HpHud {
     private HpHud() { }
 
     public static void update(HpPayload p) { maxHp = p.maxHp(); }
+
+    /**
+     * PV maximum affiches (0 = systeme desactive). Lu par citizeninterface pour afficher
+     * « 4321 » au lieu de la vie Minecraft dans sa barre de vie : PV affiches = vie / vie max * displayMaxHp().
+     */
+    public static float displayMaxHp() { return maxHp; }
 
     public static void reset() { maxHp = 0; shownRatio = -1; }
 
@@ -29,6 +36,7 @@ public final class HpHud {
      */
     public static void onLayer(RenderGuiLayerEvent.Pre e) {
         if (maxHp <= 0 || !VanillaGuiLayers.PLAYER_HEALTH.equals(e.getName())) return;
+        if (ModList.get().isLoaded("citizeninterface")) return; // la barre de vie de citizeninterface affiche deja ces PV
         e.setCanceled(true);
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gameMode == null || !mc.gameMode.canHurtPlayer()) return;
