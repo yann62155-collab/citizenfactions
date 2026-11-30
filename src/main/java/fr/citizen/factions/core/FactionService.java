@@ -439,4 +439,28 @@ public final class FactionService {
         for (E e : c.getEnumConstants()) if (e.name().equalsIgnoreCase(v.strip())) return e;
         throw new FactionException(what + " inconnu(e) : " + v);
     }
+
+    // ================================================================== plusieurs personnages (Citizen Personnage)
+
+    /**
+     * Echange tout ce qui est lie a deux identifiants de joueur : appartenance et grade, demandes d'adhesion,
+     * liens avec les dragons. Sert a ranger les donnees d'un personnage et a reprendre celles d'un autre.
+     */
+    public void swapPlayers(UUID a, UUID b) {
+        if (a.equals(b)) return;
+        Member ma = members.remove(a), mb = members.remove(b);
+        if (ma != null) members.put(b, new Member(b, ma.name(), ma.factionId(), ma.gradeId(), ma.joinedAt(), ma.lastSeen()));
+        if (mb != null) members.put(a, new Member(a, mb.name(), mb.factionId(), mb.gradeId(), mb.joinedAt(), mb.lastSeen()));
+        for (int i = 0; i < requests.size(); i++) {
+            JoinRequest r = requests.get(i);
+            if (r.player().equals(a)) requests.set(i, new JoinRequest(b, r.playerName(), r.factionId(), r.at()));
+            else if (r.player().equals(b)) requests.set(i, new JoinRequest(a, r.playerName(), r.factionId(), r.at()));
+        }
+        for (DragonRecord d : dragons.values()) {
+            Bond ba = d.bonds().remove(a), bb = d.bonds().remove(b);
+            if (ba != null) d.bonds().put(b, ba);
+            if (bb != null) d.bonds().put(a, bb);
+        }
+        dirty = true;
+    }
 }
