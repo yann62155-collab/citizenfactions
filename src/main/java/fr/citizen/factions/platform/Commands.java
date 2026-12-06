@@ -93,6 +93,11 @@ public final class Commands {
         root.then(admin());
         var node = d.register(root);
         d.register(literal("faction").executes(c -> open(c, "main")).redirect(node));
+        // dragon primordial : appel et promenade (Primodiau de la faction)
+        d.register(literal("primordial")
+                .executes(c -> { c.getSource().sendSuccess(PrimordialRecall::help, false); return 1; })
+                .then(literal("appeler").executes(c -> primordialOrder(c, true)))
+                .then(literal("promener").executes(c -> primordialOrder(c, false))));
     }
 
     // ================================================================== administration
@@ -460,6 +465,15 @@ public final class Commands {
         if (ms <= 0) return "—";
         return java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
                 .withZone(java.time.ZoneId.of("Europe/Paris")).format(java.time.Instant.ofEpochMilli(ms));
+    }
+
+    private static int primordialOrder(CommandContext<CommandSourceStack> c, boolean call) {
+        if (!(c.getSource().getEntity() instanceof ServerPlayer p)) return fail(c, "Commande réservée aux joueurs.");
+        FactionRuntime rt = FactionRuntime.current();
+        if (rt == null) return fail(c, "Les factions ne sont pas disponibles.");
+        String err = call ? PrimordialRecall.call(rt, p) : PrimordialRecall.dismiss(rt, p);
+        if (err != null) return fail(c, err);
+        return ok(c, call ? "Vous appelez votre dragon primordial… Regardez le ciel !" : "Votre dragon primordial prend son envol.");
     }
 
     private static int open(CommandContext<CommandSourceStack> c, String view) {

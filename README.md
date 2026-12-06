@@ -66,6 +66,13 @@ s'il ne trouve pas ces méthodes dans le portage, il ne fait rien (le dragon gar
 /factions admin primordial liste
 ```
 
+Le Primodiau de la faction dirige son primordial :
+
+```
+/primordial appeler    le dragon arrive en volant (depuis n'importe où dans la dimension) et se pose près de vous
+/primordial promener   il décolle, s'éloigne puis vole librement
+```
+
 ## Auras de grade (avec Citizen Aura 1.2.0+)
 
 Alpha : **éclair blanc** ; Primodiau Dragonnier : **éclair bleu clair** ; Primodiau Chasseur : **éclair rouge**. Mis à jour toutes les 2 secondes
