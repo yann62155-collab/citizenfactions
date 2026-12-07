@@ -93,6 +93,8 @@ public final class Commands {
         root.then(admin());
         var node = d.register(root);
         d.register(literal("faction").executes(c -> open(c, "main")).redirect(node));
+        // menu des dragons du joueur (etat, faim, nourrir)
+        d.register(literal("dragon").executes(c -> open(c, "dragons")));
         // dragon primordial : appel et promenade (Primodiau de la faction)
         d.register(literal("primordial")
                 .executes(c -> { c.getSource().sendSuccess(PrimordialRecall::help, false); return 1; })

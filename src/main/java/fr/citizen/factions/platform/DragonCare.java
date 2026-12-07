@@ -1,0 +1,182 @@
+package fr.citizen.factions.platform;
+
+import fr.citizen.factions.core.DragonRecord;
+import fr.citizen.factions.ui.UiEnv;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.*;
+
+/**
+ * Soins des dragons :
+ * - les jeunes dragons (stade 1 et 2) ne se perdent jamais : s'ils sont loin de leur maitre (ou dans une autre dimension)
+ *   et qu'on ne leur a pas ordonne de rester assis, ils le rejoignent (meme depuis une zone non chargee) ;
+ * - nourrir son dragon a distance depuis le menu /dragon (viande, et poisson pour les dragons de glace),
+ *   avec les memes valeurs qu'Ice and Fire (nutrition x 10 en faim, un dixieme en vie).
+ */
+public final class DragonCare {
+    private static final double FOLLOW_DISTANCE = 40;
+    private static final int MAX_FOLLOW_STAGE = 2;
+    private static final double FEED_RANGE = 96;
+
+    /** Dragons non charges qu'on fait charger pour les ramener (dragon -> tentative). */
+    private static final Map<UUID, int[]> LOADING = new HashMap<>();
+    private static final Map<UUID, ServerLevel> LOADING_LEVEL = new HashMap<>();
+
+    private DragonCare() { }
+
+    // ================================================================== jeunes dragons : suivre le maitre
+
+    /** Toutes les 5 secondes. */
+    static void tickFollow(FactionRuntime rt) {
+        // liberer les zones chargees au tour precedent
+        for (Map.Entry<UUID, int[]> e : LOADING.entrySet()) {
+            ServerLevel l = LOADING_LEVEL.get(e.getKey());
+            if (l != null) l.setChunkForced(e.getValue()[0], e.getValue()[1], false);
+        }
+        Set<UUID> retry = new HashSet<>(LOADING.keySet());
+        LOADING.clear();
+        LOADING_LEVEL.clear();
+
+        for (DragonRecord rec : new ArrayList<>(rt.service().dragons())) {
+            if (rec.owner() == null || rec.downed() || !rec.primordial().isBlank() || rec.stage() > MAX_FOLLOW_STAGE) continue;
+            ServerPlayer owner = rt.server().getPlayerList().getPlayer(rec.owner());
+            if (owner == null || owner.isSpectator()) continue;
+            Entity d = rt.bonds().find(rec.uuid());
+            if (d == null) {
+                if (retry.contains(rec.uuid())) continue; // deja tente : on attend le prochain tour
+                ServerLevel lvl = levelOf(rt, rec.dimension());
+                if (lvl == null) continue;
+                int cx = rec.x() >> 4, cz = rec.z() >> 4;
+                lvl.setChunkForced(cx, cz, true);
+                LOADING.put(rec.uuid(), new int[]{cx, cz});
+                LOADING_LEVEL.put(rec.uuid(), lvl);
+                continue;
+            }
+            if (!(d instanceof TamableAnimal t) || !t.isTame() || DragonDowned.isDowned(d)) continue;
+            if (t.isOrderedToSit() || d.isPassenger() || d.isVehicle()) continue;
+            boolean otherLevel = d.level() != owner.level();
+            if (!otherLevel && d.distanceToSqr(owner) < FOLLOW_DISTANCE * FOLLOW_DISTANCE) continue;
+            bringTo(d, owner);
+            rt.bonds().sync(d);
+        }
+    }
+
+    private static void bringTo(Entity d, ServerPlayer owner) {
+        Vec3 look = owner.getLookAngle().multiply(1, 0, 1);
+        if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
+        Vec3 spot = owner.position().subtract(look.normalize().scale(2.5)); // juste derriere le joueur
+        ServerLevel target = owner.serverLevel();
+        if (d.level() == target) d.teleportTo(spot.x, owner.getY(), spot.z);
+        else d.teleportTo(target, spot.x, owner.getY(), spot.z, Set.of(), owner.getYRot(), 0F);
+        target.sendParticles(ParticleTypes.POOF, spot.x, owner.getY() + 0.5, spot.z, 12, 0.4, 0.3, 0.4, 0.02);
+    }
+
+    // ================================================================== etat et repas
+
+    static UiEnv.DragonLive live(FactionRuntime rt, UUID player, UUID dragon) {
+        Entity d = rt.bonds().find(dragon);
+        ServerPlayer p = rt.server().getPlayerList().getPlayer(player);
+        if (!(d instanceof LivingEntity l) || p == null) return null;
+        int hunger = intCall(d, "getHunger", -1);
+        if (hunger < 0) return null;
+        double dist = d.level() == p.level() ? Math.sqrt(d.distanceToSqr(p)) : -1;
+        return new UiEnv.DragonLive(hunger, l.getHealth(), l.getMaxHealth(), dist);
+    }
+
+    static String feed(FactionRuntime rt, UUID player, UUID dragon, boolean full) {
+        ServerPlayer p = rt.server().getPlayerList().getPlayer(player);
+        Entity d = rt.bonds().find(dragon);
+        if (p == null) return "Joueur introuvable.";
+        if (!(d instanceof LivingEntity l)) return "Votre dragon est trop loin (zone non chargée). Rapprochez-vous de lui.";
+        if (d.level() != p.level() || d.distanceToSqr(p) > FEED_RANGE * FEED_RANGE)
+            return "Votre dragon est trop loin pour être nourri (" + (int) FEED_RANGE + " blocs maximum).";
+        if (DragonDowned.isDowned(d)) return "Votre dragon est à terre : sauvez-le d'abord.";
+        int hunger = intCall(d, "getHunger", -1);
+        if (hunger < 0) return "Ce dragon ne peut pas être nourri.";
+        boolean fish = DragonBridge.info(d).species().equals("ice"); // les dragons de glace mangent aussi du poisson
+        int eaten = 0, gained = 0;
+        do {
+            if (hunger >= 100 && l.getHealth() >= l.getMaxHealth()) break;
+            ItemStack food = bestFood(p, fish);
+            if (food.isEmpty()) break;
+            int points = foodPoints(food, fish);
+            ItemStack copy = food.copyWithCount(1);
+            if (!p.isCreative()) food.shrink(1);
+            hunger = Math.min(100, hunger + points);
+            l.setHealth(Math.min(l.getMaxHealth(), l.getHealth() + points / 10F));
+            gained += points;
+            eaten++;
+            if (d.level() instanceof ServerLevel sl)
+                sl.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, copy), d.getX(), d.getEyeY(), d.getZ(), 8, 0.4, 0.3, 0.4, 0.05);
+        } while (full);
+        if (eaten == 0) {
+            if (hunger >= 100) return "Votre dragon n'a plus faim.";
+            return fish ? "Il vous faut de la viande ou du poisson dans votre inventaire." : "Il vous faut de la viande dans votre inventaire.";
+        }
+        setHunger(d, hunger);
+        d.level().playSound(null, d.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.NEUTRAL, 1.5F, 0.6F);
+        return "Votre dragon a mangé " + eaten + " morceau(x) (+" + gained + " de satiété). Faim : " + hunger + " / 100.";
+    }
+
+    /** La nourriture la plus nourrissante de l'inventaire (viande, et poisson si permis). */
+    private static ItemStack bestFood(ServerPlayer p, boolean fish) {
+        ItemStack best = ItemStack.EMPTY;
+        int bestPts = 0;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            ItemStack s = p.getInventory().getItem(i);
+            int pts = foodPoints(s, fish);
+            if (pts > bestPts) { best = s; bestPts = pts; }
+        }
+        return best;
+    }
+
+    private static int foodPoints(ItemStack s, boolean fish) {
+        if (s.isEmpty()) return 0;
+        FoodProperties food = s.get(DataComponents.FOOD);
+        if (food == null) return 0;
+        if (s.is(ItemTags.MEAT) || (fish && s.is(ItemTags.FISHES))) return food.nutrition() * 10;
+        return 0;
+    }
+
+    private static int intCall(Entity e, String name, int def) {
+        try {
+            Object o = e.getClass().getMethod(name).invoke(e);
+            return o instanceof Number n ? n.intValue() : def;
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return def;
+        }
+    }
+
+    private static void setHunger(Entity e, int v) {
+        try { e.getClass().getMethod("setHunger", int.class).invoke(e, v); }
+        catch (ReflectiveOperationException | RuntimeException ignored) { }
+    }
+
+    private static ServerLevel levelOf(FactionRuntime rt, String dim) {
+        for (ServerLevel l : rt.server().getAllLevels()) if (l.dimension().location().toString().equals(dim)) return l;
+        return null;
+    }
+
+    /** Arret du serveur : liberer les zones chargees de force. */
+    static void stop() {
+        for (Map.Entry<UUID, int[]> e : LOADING.entrySet()) {
+            ServerLevel l = LOADING_LEVEL.get(e.getKey());
+            if (l != null) l.setChunkForced(e.getValue()[0], e.getValue()[1], false);
+        }
+        LOADING.clear();
+        LOADING_LEVEL.clear();
+    }
+}
