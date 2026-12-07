@@ -65,7 +65,7 @@ public final class FactionRuntime {
     public static void stop() {
         FactionRuntime rt = current;
         current = null;
-        if (rt != null) { PrimordialRecall.stopAll(rt); rt.saveNow(); }
+        if (rt != null) { PrimordialRecall.stopAll(rt); DragonCare.stop(); rt.saveNow(); }
     }
 
     public MinecraftServer server() { return server; }
@@ -91,6 +91,7 @@ public final class FactionRuntime {
         if (ticks % 200 == 0) bonds.tickSlow();
         if (ticks % 40 == 0) { GradeAuras.refresh(this); health.sync(); }
         if (ticks % 20 == 10) EggMarkers.tick(this);
+        if (ticks % 100 == 50) DragonCare.tickFollow(this);
         if (ticks % 100 == 0 && service.dirty()) saveNow();
         if (ticks % 1200 == 0) rate.clear();
     }
@@ -170,6 +171,8 @@ public final class FactionRuntime {
         @Override public boolean online(UUID player) { return server.getPlayerList().getPlayer(player) != null; }
         @Override public PlayerRef resolve(String name) { return FactionRuntime.this.resolve(name); }
         @Override public BondSettings bond() { return Config.bond(); }
+        @Override public DragonLive dragonLive(UUID player, UUID dragon) { return DragonCare.live(FactionRuntime.this, player, dragon); }
+        @Override public String feedDragon(UUID player, UUID dragon, boolean full) { return DragonCare.feed(FactionRuntime.this, player, dragon, full); }
 
         @Override public void notify(UUID player, String message) {
             ServerPlayer p = server.getPlayerList().getPlayer(player);

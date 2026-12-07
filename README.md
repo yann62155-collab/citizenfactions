@@ -104,6 +104,14 @@ consommée ; il revient avec 25 % de vie). Propriétaire, couleur, statut primor
 - Œufs posés : fumée rouge sombre (corrompus) ou étincelles bleu clair (Dragonniers).
 - Liste des œufs corrompus : `corruptedEggItems` dans la config.
 
+## Soins des dragons
+
+- **`/dragon`** : menu « Mes dragons » avec la faim (0 à 100), la vie, la distance et le lien de chaque dragon,
+  et les boutons **Nourrir** (1 morceau) et **Rassasier** (jusqu'à 100). Prend la meilleure viande de l'inventaire
+  (poisson accepté pour les dragons de glace), mêmes valeurs qu'Ice and Fire. Dragon à moins de 96 blocs.
+- **Jeunes dragons (stades 1 et 2)** : ils ne se perdent jamais. À plus de 40 blocs de leur maître, ou dans une autre
+  dimension, ils le rejoignent automatiquement (même depuis une zone non chargée), sauf s'ils ont l'ordre de rester assis.
+
 ## Interface
 
 Touche **U** (modifiable : Options > Commandes > Citizen Factions) ou `/factions`.

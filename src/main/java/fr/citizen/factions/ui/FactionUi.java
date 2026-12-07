@@ -87,6 +87,13 @@ public final class FactionUi {
                 env.notify(t, "Votre demande pour rejoindre une faction a été refusée.");
                 return "Demande refusée.";
             }
+            case "feed" -> {
+                UUID dragon = uuid(p.get("dragon"));
+                DragonRecord d = s.dragon(dragon);
+                if (d == null || (!a.uuid().equals(d.owner()) && !d.bonds().containsKey(a.uuid()) && !a.admin()))
+                    throw new FactionException("Ce n'est pas votre dragon.");
+                return env.feedDragon(a.uuid(), dragon, "1".equals(p.get("full")));
+            }
             case "kick" -> {
                 UUID t = uuid(p.get("target"));
                 Member m = s.kickBy(me, a.admin(), t);
@@ -381,6 +388,16 @@ public final class FactionUi {
             if (!d.primordial().isBlank()) b.g("★ Dragon primordial — réservé au plus haut grade de sa faction");
             b.line("Lien : " + BondMath.percent(v) + " — " + BondMath.tier(v), v >= 50 ? "g" : "r", "");
             b.m(t.equals(d.owner()) ? "Propriétaire : vous" + (self ? "" : " (ce joueur)") : "Propriétaire : autre joueur");
+            UiEnv.DragonLive live = self ? env.dragonLive(a.uuid(), d.uuid()) : null;
+            if (live != null) {
+                b.line("Faim : " + bar(live.hunger(), 100) + " " + live.hunger() + " / 100", live.hunger() < 25 ? "r" : live.hunger() < 60 ? "g" : "v", "",
+                        b.act("Nourrir", "feed", "dragon", d.uuid().toString(), "full", "0"),
+                        b.act("Rassasier", "feed", "dragon", d.uuid().toString(), "full", "1"));
+                b.n("Vie : " + bar(live.health(), live.maxHealth()) + " " + Math.round(live.health()) + " / " + Math.round(live.maxHealth())
+                        + (live.distance() < 0 ? "  —  autre dimension" : "  —  à " + Math.round(live.distance()) + " blocs"));
+            } else if (self) {
+                b.m("Trop loin pour être nourri (non chargé). Rapprochez-vous de lui.");
+            }
             Bond bd = d.bond(t);
             if (bd.lastRide() > 0) b.m("Dernière monte : " + date(bd.lastRide()));
             if (d.lastSeen() > 0) b.m("Dernière position connue : " + d.dimension() + " " + d.x() + " / " + d.y() + " / " + d.z()
@@ -555,6 +572,11 @@ public final class FactionUi {
     private String dragonLine(DragonRecord d, UUID player) {
         double v = d.bondNow(player, s.now(), env.bond());
         return d.displayName() + (d.corrupted() ? " (corrompu)" : "") + " — lien " + BondMath.percent(v) + " (" + BondMath.tier(v) + ")";
+    }
+
+    private static String bar(double v, double max) {
+        int n = max <= 0 ? 0 : (int) Math.round(10 * Math.max(0, Math.min(1, v / max)));
+        return "█".repeat(n) + "░".repeat(10 - n);
     }
 
     static String date(long ms) { return ms <= 0 ? "—" : DATE.format(Instant.ofEpochMilli(ms)); }
