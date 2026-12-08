@@ -166,6 +166,7 @@ public final class BondSystem {
             else clearEffects(dragon);
             Network.sendBond(p, new BondPayload(true, rec.displayName(), (float) value, BondMath.tier(value)));
         }
+        companions(now, settings, still);
         // ceux qui viennent de descendre
         Iterator<Map.Entry<UUID, LivingEntity>> it = riding.entrySet().iterator();
         while (it.hasNext()) {
@@ -176,6 +177,32 @@ public final class BondSystem {
             ServerPlayer p = rt.server().getPlayerList().getPlayer(e.getKey());
             if (p != null) Network.sendBond(p, BondPayload.HIDE);
             it.remove();
+        }
+    }
+
+    /**
+     * Dragon qui suit son maitre (ordre « escorte ») ou perche sur son epaule, a moins de 16 blocs :
+     * le lien grandit aussi, plus lentement qu'en le montant, et le dragon n'est pas considere comme abandonne.
+     */
+    private void companions(long now, BondSettings settings, Set<UUID> riders) {
+        double factor = Config.get(Config.COMPANION_FACTOR);
+        if (factor <= 0) return;
+        for (ServerPlayer p : rt.server().getPlayerList().getPlayers()) {
+            if (riders.contains(p.getUUID())) continue; // deja compte en le montant
+            for (Entity e : p.level().getEntities(p, p.getBoundingBox().inflate(16), DragonBridge::isDragon)) {
+                if (!(e instanceof TamableAnimal t) || !p.getUUID().equals(t.getOwnerUUID())) continue;
+                if (Primordial.of(e) != null || DragonDowned.isDowned(e)) continue;
+                boolean shoulder = e.getVehicle() == p;
+                boolean escort = false;
+                try { Object c = e.getClass().getMethod("getCommand").invoke(e); escort = c instanceof Integer i && i == 2; }
+                catch (ReflectiveOperationException | RuntimeException ignored) { }
+                if (!shoulder && !escort) continue;
+                Bond old = readBonds(e).getOrDefault(p.getUUID(), Bond.NONE);
+                Bond nb = BondMath.ride(old, now, (long) (1000 * factor), settings);
+                writeBond(e, p.getUUID(), nb);
+                rt.service().dragonRecord(e.getUUID()).bonds().put(p.getUUID(), nb);
+                rt.service().markDirty();
+            }
         }
     }
 
