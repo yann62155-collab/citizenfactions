@@ -3,6 +3,8 @@ package fr.citizen.factions.platform;
 import fr.citizen.factions.core.DragonRecord;
 import fr.citizen.factions.ui.UiEnv;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -133,10 +135,22 @@ public final class DragonCare {
             pending.ticks++;
             ServerPlayer player = rt.server().getPlayerList().getPlayer(pending.player);
             Entity dragon = rt.bonds().find(dragonId);
-            if (player == null || pending.ticks > 200) {
+            if (player == null) {
                 pending.release();
-                if (player != null) rt.message(player, "Votre dragon n'a pas répondu à l'appel (introuvable à sa dernière position connue).");
                 it.remove();
+                continue;
+            }
+            if (pending.ticks > 200) {
+                pending.release();
+                it.remove();
+                Entity restored = restoreSnapshot(rt, player, dragonId);
+                if (restored != null) {
+                    setCommand(restored, 2);
+                    rt.bonds().sync(restored);
+                    rt.message(player, "Votre dragon était introuvable : il a été rappelé grâce à sa dernière sauvegarde, en conservant son état et ses blessures.");
+                } else {
+                    rt.message(player, "Votre dragon est introuvable et aucune sauvegarde exploitable n'est disponible pour le restaurer.");
+                }
                 continue;
             }
             if (dragon == null) continue;
@@ -153,6 +167,34 @@ public final class DragonCare {
             } else {
                 rt.message(player, "Aucun espace assez grand n'est disponible près de vous pour faire venir votre dragon.");
             }
+        }
+    }
+
+    /** Restaure l'entite depuis sa derniere sauvegarde NBT complete, sans la soigner ni changer son UUID. */
+    private static Entity restoreSnapshot(FactionRuntime rt, ServerPlayer owner, UUID dragonId) {
+        DragonRecord rec = rt.service().dragon(dragonId);
+        if (rec == null || rec.snapshot().isBlank()) return null;
+        try {
+            CompoundTag tag = TagParser.parseTag(rec.snapshot());
+            Entity restored = net.minecraft.world.entity.EntityType.loadEntityRecursive(tag, owner.serverLevel(), e -> e);
+            if (restored == null || !DragonBridge.isDragon(restored) || !dragonId.equals(restored.getUUID())) return null;
+            if (!(restored instanceof TamableAnimal tame) || !tame.isTame() || !owner.getUUID().equals(tame.getOwnerUUID())) return null;
+            if (restored instanceof LivingEntity living && !living.isAlive()) return null;
+            if (restored.isPassenger() || !restored.getPassengers().isEmpty()) restored.ejectPassengers();
+            Vec3 look = owner.getLookAngle().multiply(1, 0, 1);
+            if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
+            Vec3 desired = owner.position().subtract(look.normalize().scale(3.5));
+            Vec3 safe = findSafeLanding(owner.serverLevel(), restored, desired);
+            if (safe == null) return null;
+            restored.teleportTo(safe.x, safe.y, safe.z);
+            if (!owner.serverLevel().addFreshEntity(restored)) return null;
+            restored.hurtMarked = true;
+            owner.serverLevel().sendParticles(ParticleTypes.POOF, safe.x, safe.y + 0.5, safe.z, 18, 0.5, 0.4, 0.5, 0.03);
+            owner.serverLevel().playSound(null, BlockPos.containing(safe), SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(0).value(), SoundSource.PLAYERS, 1.5F, 1.1F);
+            return restored;
+        } catch (Exception ex) {
+            fr.citizen.factions.CitizenFactions.LOGGER.error("Impossible de restaurer le dragon {} depuis sa sauvegarde NBT.", dragonId, ex);
+            return null;
         }
     }
 
