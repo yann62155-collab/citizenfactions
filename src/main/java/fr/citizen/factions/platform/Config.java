@@ -25,6 +25,7 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue GRACE_HOURS;
     public static final ModConfigSpec.DoubleValue MAX_REFUSE;
     public static final ModConfigSpec.BooleanValue BEHAVIOUR;
+    public static final ModConfigSpec.DoubleValue COMPANION_FACTOR;
 
     public static final ModConfigSpec.DoubleValue PRIMORDIAL_SIZE;
     public static final ModConfigSpec.DoubleValue PRIMORDIAL_HEALTH;
@@ -86,6 +87,8 @@ public final class Config {
                 .defineInRange("abandonGraceHours", 12.0, 0.0, 8760.0);
         MAX_REFUSE = b.comment("Probabilité (0 à 1) qu'un dragon refuse d'être monté avec un lien de 0 % (diminue jusqu'à 0 à 60 % de lien).")
                 .defineInRange("maxMountRefuseChance", 0.35, 0.0, 1.0);
+        COMPANION_FACTOR = b.comment("Vitesse du lien quand le dragon vous suit ou est sur votre épaule, par rapport à la monte (0.25 = 4 fois plus lent).")
+                .defineInRange("companionGainFactor", 0.25, 0.0, 1.0);
         BEHAVIOUR = b.comment("Active les effets du lien sur le dragon (refus, mouvements brusques, désarçonnage, vitesse, régénération).")
                 .define("behaviourEffects", true);
         b.pop();

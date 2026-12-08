@@ -93,7 +93,10 @@ public final class DragonCare {
         int hunger = intCall(d, "getHunger", -1);
         if (hunger < 0) return null;
         double dist = d.level() == p.level() ? Math.sqrt(d.distanceToSqr(p)) : -1;
-        return new UiEnv.DragonLive(hunger, l.getHealth(), l.getMaxHealth(), dist);
+        boolean shoulder = d.getVehicle() == p;
+        int cmd = intCall(d, "getCommand", 0);
+        boolean small = DragonBridge.info(d).stage() < 2;
+        return new UiEnv.DragonLive(hunger, l.getHealth(), l.getMaxHealth(), dist, shoulder, !shoulder && cmd == 2, cmd == 1, small);
     }
 
     static String feed(FactionRuntime rt, UUID player, UUID dragon, boolean full) {
@@ -129,6 +132,54 @@ public final class DragonCare {
         setHunger(d, hunger);
         d.level().playSound(null, d.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.NEUTRAL, 1.5F, 0.6F);
         return "Votre dragon a mangé " + eaten + " morceau(x) (+" + gained + " de satiété). Faim : " + hunger + " / 100.";
+    }
+
+    /** Ordres du menu /dragon : poser a terre, prendre sur l'epaule, suivre, rester. */
+    static String order(FactionRuntime rt, UUID player, UUID dragon, String order) {
+        ServerPlayer p = rt.server().getPlayerList().getPlayer(player);
+        Entity d = rt.bonds().find(dragon);
+        if (p == null) return "Joueur introuvable.";
+        if (d == null || d.level() != p.level()) return "Votre dragon est trop loin (zone non chargée).";
+        if (DragonDowned.isDowned(d)) return "Votre dragon est à terre : sauvez-le d'abord.";
+        switch (order) {
+            case "poser" -> {
+                if (d.getVehicle() != p) return "Votre dragon n'est pas sur votre épaule.";
+                d.stopRiding();
+                Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+                if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
+                Vec3 spot = p.position().add(look.normalize().scale(1.5));
+                d.teleportTo(spot.x, p.getY(), spot.z);
+                setCommand(d, 2);
+                return "Vous posez votre dragon à terre : il vous suit.";
+            }
+            case "epaule" -> {
+                DragonBridge.Info info = DragonBridge.info(d);
+                if (info.stage() >= 2) return "Votre dragon est devenu trop grand pour tenir sur votre épaule.";
+                if (d.distanceToSqr(p) > 12 * 12) return "Approchez-vous de votre dragon (12 blocs maximum).";
+                if (p.getPassengers().size() >= 3) return "Vous portez déjà trop de dragons.";
+                String deny = rt.bonds().denyReason(p, info);
+                if (deny != null) return deny;
+                if (d.isPassenger()) d.stopRiding();
+                if (!d.startRiding(p, true)) return "Votre dragon ne veut pas monter sur votre épaule.";
+                return "Votre dragon grimpe sur votre épaule.";
+            }
+            case "suivre" -> {
+                if (d.getVehicle() == p) return "Votre dragon est déjà sur votre épaule.";
+                setCommand(d, 2);
+                return "Votre dragon vous suit.";
+            }
+            case "rester" -> {
+                if (d.getVehicle() == p) d.stopRiding();
+                setCommand(d, 1);
+                return "Votre dragon reste ici.";
+            }
+            default -> { return "Ordre inconnu."; }
+        }
+    }
+
+    private static void setCommand(Entity e, int cmd) {
+        try { e.getClass().getMethod("setCommand", int.class).invoke(e, cmd); }
+        catch (ReflectiveOperationException | RuntimeException ignored) { }
     }
 
     /** La nourriture la plus nourrissante de l'inventaire (viande, et poisson si permis). */

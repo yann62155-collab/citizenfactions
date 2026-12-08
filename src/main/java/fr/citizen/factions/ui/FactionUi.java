@@ -87,6 +87,13 @@ public final class FactionUi {
                 env.notify(t, "Votre demande pour rejoindre une faction a été refusée.");
                 return "Demande refusée.";
             }
+            case "order" -> {
+                UUID dragon = uuid(p.get("dragon"));
+                DragonRecord d = s.dragon(dragon);
+                if (d == null || (!a.uuid().equals(d.owner()) && !a.admin())) throw new FactionException("Ce n'est pas votre dragon.");
+                if (s.factionOf(a.uuid()) == null && !a.admin()) throw new FactionException("Vous n'appartenez à aucune faction : vous ne pouvez pas avoir de dragon.");
+                return env.dragonOrder(a.uuid(), dragon, p.getOrDefault("o", ""));
+            }
             case "feed" -> {
                 UUID dragon = uuid(p.get("dragon"));
                 DragonRecord d = s.dragon(dragon);
@@ -394,7 +401,19 @@ public final class FactionUi {
                         b.act("Nourrir", "feed", "dragon", d.uuid().toString(), "full", "0"),
                         b.act("Rassasier", "feed", "dragon", d.uuid().toString(), "full", "1"));
                 b.n("Vie : " + bar(live.health(), live.maxHealth()) + " " + Math.round(live.health()) + " / " + Math.round(live.maxHealth())
-                        + (live.distance() < 0 ? "  —  autre dimension" : "  —  à " + Math.round(live.distance()) + " blocs"));
+                        + (live.onShoulder() ? "  —  sur votre épaule" : live.distance() < 0 ? "  —  autre dimension" : "  —  à " + Math.round(live.distance()) + " blocs"));
+                if (t.equals(d.owner())) {
+                    String state = live.onShoulder() ? "Sur votre épaule" : live.following() ? "Vous suit" : live.sitting() ? "Reste assis" : "Se promène";
+                    List<View.Btn> orders = new ArrayList<>();
+                    if (live.onShoulder()) orders.add(b.act("Poser à terre", "order", "dragon", d.uuid().toString(), "o", "poser"));
+                    else {
+                        if (live.canShoulder()) orders.add(b.act("Sur l'épaule", "order", "dragon", d.uuid().toString(), "o", "epaule"));
+                        if (!live.following()) orders.add(b.act("Me suivre", "order", "dragon", d.uuid().toString(), "o", "suivre"));
+                        if (!live.sitting()) orders.add(b.act("Rester ici", "order", "dragon", d.uuid().toString(), "o", "rester"));
+                    }
+                    b.line("État : " + state + (live.onShoulder() || live.following() ? "  (le lien grandit doucement)" : ""), "n", "",
+                            orders.toArray(new View.Btn[0]));
+                }
             } else if (self) {
                 b.m("Trop loin pour être nourri (non chargé). Rapprochez-vous de lui.");
             }
