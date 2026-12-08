@@ -227,6 +227,17 @@ public final class Commands {
                     if (d == null) return fail(cc, "Regardez un dragon (à moins de 24 blocs) ou montez-le.");
                     return dragonInfo(cc, rt, rt.bonds().sync(d));
                 }))
+                .then(literal("restaurer")
+                        .then(argument("joueur", StringArgumentType.word()).suggests(PLAYERS)
+                                .then(argument("uuid", StringArgumentType.word()).executes(c -> run(c, (cc, rt) -> {
+                                    ServerPlayer owner = rt.server().getPlayerList().getPlayerByName(StringArgumentType.getString(cc, "joueur"));
+                                    if (owner == null) return fail(cc, "Le propriétaire doit être connecté pour recevoir son dragon.");
+                                    UUID id;
+                                    try { id = UUID.fromString(StringArgumentType.getString(cc, "uuid")); }
+                                    catch (IllegalArgumentException e) { return fail(cc, "UUID invalide."); }
+                                    String result = DragonCare.adminRestore(rt, owner, id);
+                                    return result.startsWith("OK:") ? ok(cc, result.substring(3)) : fail(cc, result);
+                                })))))
                 .then(argument("uuid", StringArgumentType.word()).executes(c -> run(c, (cc, rt) -> {
                     UUID id;
                     try { id = UUID.fromString(StringArgumentType.getString(cc, "uuid")); }
