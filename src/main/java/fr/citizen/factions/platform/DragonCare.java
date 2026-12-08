@@ -3,6 +3,8 @@ package fr.citizen.factions.platform;
 import fr.citizen.factions.core.DragonRecord;
 import fr.citizen.factions.ui.UiEnv;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -16,6 +18,7 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 
 import java.util.*;
 
@@ -77,11 +80,36 @@ public final class DragonCare {
     private static void bringTo(Entity d, ServerPlayer owner) {
         Vec3 look = owner.getLookAngle().multiply(1, 0, 1);
         if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
-        Vec3 spot = owner.position().subtract(look.normalize().scale(2.5)); // juste derriere le joueur
+        Vec3 desired = owner.position().subtract(look.normalize().scale(3.5)); // derriere le joueur, avec une marge pour la hitbox
         ServerLevel target = owner.serverLevel();
-        if (d.level() == target) d.teleportTo(spot.x, owner.getY(), spot.z);
-        else d.teleportTo(target, spot.x, owner.getY(), spot.z, Set.of(), owner.getYRot(), 0F);
-        target.sendParticles(ParticleTypes.POOF, spot.x, owner.getY() + 0.5, spot.z, 12, 0.4, 0.3, 0.4, 0.02);
+        Vec3 safe = findSafeLanding(target, d, desired);
+        if (safe == null) return; // mieux vaut attendre que de faire apparaitre le dragon dans un bloc
+        if (d.level() == target) d.teleportTo(safe.x, safe.y, safe.z);
+        else d.teleportTo(target, safe.x, safe.y, safe.z, Set.of(), owner.getYRot(), 0F);
+        d.hurtMarked = true;
+        target.sendParticles(ParticleTypes.POOF, safe.x, safe.y + 0.5, safe.z, 12, 0.4, 0.3, 0.4, 0.02);
+    }
+
+    /** Point libre pour toute la hitbox du dragon, pas seulement deux blocs autour de ses pieds. */
+    private static Vec3 findSafeLanding(ServerLevel level, Entity dragon, Vec3 desired) {
+        int originX = (int) Math.floor(desired.x), originZ = (int) Math.floor(desired.z);
+        for (int radius = 0; radius <= 8; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    int x = originX + dx, z = originZ + dz;
+                    int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    if (y <= level.getMinBuildHeight() || y >= level.getMaxBuildHeight() - 2) continue;
+                    BlockPos floor = new BlockPos(x, y - 1, z);
+                    if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) continue;
+                    Vec3 candidate = new Vec3(x + 0.5, y, z + 0.5);
+                    AABB box = dragon.getBoundingBox().move(candidate.subtract(dragon.position()));
+                    if (level.getWorldBorder().isWithinBounds(BlockPos.containing(candidate))
+                            && level.noCollision(dragon, box)) return candidate;
+                }
+            }
+        }
+        return null;
     }
 
     // ================================================================== etat et repas
@@ -147,8 +175,11 @@ public final class DragonCare {
                 d.stopRiding();
                 Vec3 look = p.getLookAngle().multiply(1, 0, 1);
                 if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
-                Vec3 spot = p.position().add(look.normalize().scale(1.5));
-                d.teleportTo(spot.x, p.getY(), spot.z);
+                Vec3 desired = p.position().add(look.normalize().scale(3.5));
+                Vec3 spot = findSafeLanding(p.serverLevel(), d, desired);
+                if (spot == null) return "Aucun espace assez grand n'est disponible pour poser votre dragon ici.";
+                d.teleportTo(spot.x, spot.y, spot.z);
+                d.hurtMarked = true;
                 setCommand(d, 2);
                 return "Vous posez votre dragon à terre : il vous suit.";
             }
