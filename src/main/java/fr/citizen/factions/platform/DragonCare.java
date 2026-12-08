@@ -38,6 +38,19 @@ public final class DragonCare {
     private static final Map<UUID, int[]> LOADING = new HashMap<>();
     private static final Map<UUID, ServerLevel> LOADING_LEVEL = new HashMap<>();
 
+    /** Rappels explicites en attente de chargement du chunk du dragon. */
+    private static final class PendingRecall {
+        final UUID player;
+        final ServerLevel level;
+        final int chunkX, chunkZ;
+        int ticks;
+        PendingRecall(UUID player, ServerLevel level, int chunkX, int chunkZ) {
+            this.player = player; this.level = level; this.chunkX = chunkX; this.chunkZ = chunkZ;
+        }
+        void release() { level.setChunkForced(chunkX, chunkZ, false); }
+    }
+    private static final Map<UUID, PendingRecall> PENDING_RECALLS = new HashMap<>();
+
     private DragonCare() { }
 
     // ================================================================== jeunes dragons : suivre le maitre
@@ -77,13 +90,79 @@ public final class DragonCare {
         }
     }
 
-    private static void bringTo(Entity d, ServerPlayer owner) {
+    /** Rappel manuel : fonctionne pour les dragons de tout stade, meme hors zone chargee ou dimension. */
+    static String recall(FactionRuntime rt, UUID playerId, UUID dragonId) {
+        ServerPlayer player = rt.server().getPlayerList().getPlayer(playerId);
+        if (player == null) return "Joueur introuvable.";
+        DragonRecord rec = rt.service().dragon(dragonId);
+        if (rec == null || !playerId.equals(rec.owner())) return "Ce dragon ne vous appartient pas.";
+        var faction = rt.service().factionOf(playerId);
+        if (faction == null || !(faction.id().equals("dragonnier") || faction.id().equals("chasseur")))
+            return "Seuls les Dragonniers et les Chasseurs de dragon peuvent rappeler leur dragon.";
+        if (rec.downed()) return "Votre dragon est à terre : sauvez-le d'abord.";
+        if (PENDING_RECALLS.containsKey(dragonId)) return "Votre dragon est déjà en cours de rappel.";
+
+        Entity dragon = rt.bonds().find(dragonId);
+        if (dragon != null) {
+            if (!dragon.isAlive() || DragonDowned.isDowned(dragon)) return "Votre dragon est à terre : sauvez-le d'abord.";
+            if (dragon.isPassenger() || !dragon.getPassengers().isEmpty())
+                return "Votre dragon transporte quelqu'un ou est transporté : libérez-le avant de le rappeler.";
+            if (bringTo(dragon, player)) {
+                setCommand(dragon, 2);
+                rt.bonds().sync(dragon);
+                return "Votre dragon a entendu votre appel et vous a rejoint.";
+            }
+            return "Aucun espace assez grand n'est disponible près de vous pour faire venir votre dragon.";
+        }
+
+        ServerLevel origin = levelOf(rt, rec.dimension());
+        if (origin == null || rec.dimension().isBlank()) return "Impossible de localiser votre dragon : sa dernière position est inconnue.";
+        int cx = rec.x() >> 4, cz = rec.z() >> 4;
+        origin.setChunkForced(cx, cz, true);
+        PENDING_RECALLS.put(dragonId, new PendingRecall(playerId, origin, cx, cz));
+        return "Votre appel résonne au loin… votre dragon est recherché.";
+    }
+
+    /** Traite les rappels dont le dragon vient d'etre charge. */
+    static void tickRecall(FactionRuntime rt) {
+        Iterator<Map.Entry<UUID, PendingRecall>> it = PENDING_RECALLS.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, PendingRecall> entry = it.next();
+            UUID dragonId = entry.getKey();
+            PendingRecall pending = entry.getValue();
+            pending.ticks++;
+            ServerPlayer player = rt.server().getPlayerList().getPlayer(pending.player);
+            Entity dragon = rt.bonds().find(dragonId);
+            if (player == null || pending.ticks > 200) {
+                pending.release();
+                if (player != null) rt.message(player, "Votre dragon n'a pas répondu à l'appel (introuvable à sa dernière position connue).");
+                it.remove();
+                continue;
+            }
+            if (dragon == null) continue;
+            pending.release();
+            it.remove();
+            if (!dragon.isAlive() || DragonDowned.isDowned(dragon)) {
+                rt.message(player, "Votre dragon est à terre : sauvez-le d'abord.");
+            } else if (dragon.isPassenger() || !dragon.getPassengers().isEmpty()) {
+                rt.message(player, "Votre dragon transporte quelqu'un ou est transporté : libérez-le avant de le rappeler.");
+            } else if (bringTo(dragon, player)) {
+                setCommand(dragon, 2);
+                rt.bonds().sync(dragon);
+                rt.message(player, "Votre dragon a entendu votre appel et vous a rejoint.");
+            } else {
+                rt.message(player, "Aucun espace assez grand n'est disponible près de vous pour faire venir votre dragon.");
+            }
+        }
+    }
+
+    private static boolean bringTo(Entity d, ServerPlayer owner) {
         Vec3 look = owner.getLookAngle().multiply(1, 0, 1);
         if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
         Vec3 desired = owner.position().subtract(look.normalize().scale(3.5)); // derriere le joueur, avec une marge pour la hitbox
         ServerLevel target = owner.serverLevel();
         Vec3 safe = findSafeLanding(target, d, desired);
-        if (safe == null) return; // mieux vaut attendre que de faire apparaitre le dragon dans un bloc
+        if (safe == null) return false; // mieux vaut attendre que de faire apparaitre le dragon dans un bloc
         if (d.level() == target) d.teleportTo(safe.x, safe.y, safe.z);
         else d.teleportTo(target, safe.x, safe.y, safe.z, Set.of(), owner.getYRot(), 0F);
         d.hurtMarked = true;
