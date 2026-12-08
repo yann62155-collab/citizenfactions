@@ -167,6 +167,8 @@ public final class DragonCare {
         else d.teleportTo(target, safe.x, safe.y, safe.z, Set.of(), owner.getYRot(), 0F);
         d.hurtMarked = true;
         target.sendParticles(ParticleTypes.POOF, safe.x, safe.y + 0.5, safe.z, 12, 0.4, 0.3, 0.4, 0.02);
+        target.playSound(null, BlockPos.containing(safe), SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(0).value(), SoundSource.PLAYERS, 1.5F, 1.1F);
+        return true;
     }
 
     /** Point libre pour toute la hitbox du dragon, pas seulement deux blocs autour de ses pieds. */
@@ -352,5 +354,7 @@ public final class DragonCare {
         }
         LOADING.clear();
         LOADING_LEVEL.clear();
+        for (PendingRecall pending : PENDING_RECALLS.values()) pending.release();
+        PENDING_RECALLS.clear();
     }
 }
