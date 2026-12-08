@@ -133,6 +133,7 @@ public final class FactionStore {
             m.put("dim", d.dimension()); m.put("x", d.x()); m.put("y", d.y()); m.put("z", d.z()); m.put("stage", d.stage()); m.put("seen", d.lastSeen());
             m.put("primordial", d.primordial());
             m.put("downed", d.downed());
+            m.put("snapshot", d.snapshot());
             List<Object> bs = new ArrayList<>();
             for (Map.Entry<UUID, Bond> e : d.bonds().entrySet()) {
                 Map<String, Object> bm = new LinkedHashMap<>();
@@ -190,6 +191,7 @@ public final class FactionStore {
                     owner.isBlank() ? null : UUID.fromString(owner), (int) num(m, "stage"));
             d.primordial(str(m, "primordial"));
             d.downed(Boolean.TRUE.equals(m.get("downed")));
+            d.snapshot(str(m, "snapshot"));
             d.seen(str(m, "dim"), (int) num(m, "x"), (int) num(m, "y"), (int) num(m, "z"), num(m, "seen"));
             for (Map<String, Object> bm : list(m, "bonds")) {
                 Object v = bm.get("value");
