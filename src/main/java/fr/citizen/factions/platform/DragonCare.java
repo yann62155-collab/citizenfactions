@@ -172,12 +172,11 @@ public final class DragonCare {
         switch (order) {
             case "poser" -> {
                 if (d.getVehicle() != p) return "Votre dragon n'est pas sur votre épaule.";
-                d.stopRiding();
-                Vec3 look = p.getLookAngle().multiply(1, 0, 1);
-                if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
-                Vec3 desired = p.position().add(look.normalize().scale(3.5));
-                Vec3 spot = findSafeLanding(p.serverLevel(), d, desired);
+                Vec3 spot = shoulderLanding(p, d);
                 if (spot == null) return "Aucun espace assez grand n'est disponible pour poser votre dragon ici.";
+                // Ne jamais detacher le dragon avant d'avoir valide une destination libre :
+                // sinon un echec de recherche le laisse invisible ou bloque contre le joueur.
+                d.stopRiding();
                 d.teleportTo(spot.x, spot.y, spot.z);
                 d.hurtMarked = true;
                 setCommand(d, 2);
@@ -200,12 +199,26 @@ public final class DragonCare {
                 return "Votre dragon vous suit.";
             }
             case "rester" -> {
-                if (d.getVehicle() == p) d.stopRiding();
+                if (d.getVehicle() == p) {
+                    Vec3 spot = shoulderLanding(p, d);
+                    if (spot == null) return "Aucun espace assez grand n'est disponible pour poser votre dragon ici.";
+                    d.stopRiding();
+                    d.teleportTo(spot.x, spot.y, spot.z);
+                    d.hurtMarked = true;
+                }
                 setCommand(d, 1);
                 return "Votre dragon reste ici.";
             }
             default -> { return "Ordre inconnu."; }
         }
+    }
+
+    /** Destination libre devant le joueur, calculee avant le detachement du dragon. */
+    private static Vec3 shoulderLanding(ServerPlayer player, Entity dragon) {
+        Vec3 look = player.getLookAngle().multiply(1, 0, 1);
+        if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
+        Vec3 desired = player.position().add(look.normalize().scale(3.5));
+        return findSafeLanding(player.serverLevel(), dragon, desired);
     }
 
     private static void setCommand(Entity e, int cmd) {
