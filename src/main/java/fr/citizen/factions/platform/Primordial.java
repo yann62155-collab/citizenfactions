@@ -114,6 +114,8 @@ public final class Primordial {
         if (k.isEmpty()) return;
         PrimordialState.SERVER.put(e.getUUID(), k);
         applyStats(e);
+        // Recalcule la hitbox apres rechargement avant que les clients commencent le tracking.
+        e.refreshDimensions();
     }
 
     static void forget(Entity e) { PrimordialState.SERVER.remove(e.getUUID()); }
@@ -232,7 +234,8 @@ public final class Primordial {
     }
 
     static void sendTo(ServerPlayer p, Entity e) {
-        String k = PrimordialState.SERVER.get(e.getUUID());
+        // Ne pas dependre uniquement du cache : un transfert de dimension peut le vider.
+        String k = of(e);
         if (k != null) PacketDistributor.sendToPlayer(p, new PrimordialPayload(e.getId(), e.getUUID(), k));
     }
 
