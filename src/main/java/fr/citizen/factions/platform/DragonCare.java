@@ -170,6 +170,20 @@ public final class DragonCare {
         }
     }
 
+    /** Restauration administrative d'un dragon absent depuis sa dernière sauvegarde NBT. */
+    static String adminRestore(FactionRuntime rt, ServerPlayer owner, UUID dragonId) {
+        DragonRecord rec = rt.service().dragon(dragonId);
+        if (rec == null) return "Aucune fiche ne correspond à cet UUID.";
+        if (!owner.getUUID().equals(rec.owner())) return "Cet UUID n'appartient pas à ce joueur.";
+        if (rt.bonds().find(dragonId) != null) return "Ce dragon existe déjà dans le monde : aucune copie n'a été créée.";
+        if (rec.snapshot().isBlank()) return "Aucune sauvegarde NBT disponible pour ce dragon. La fiche seule ne permet pas de recréer son apparence et ses blessures.";
+        Entity restored = restoreSnapshot(rt, owner, dragonId);
+        if (restored == null) return "La sauvegarde existe, mais sa restauration a échoué. Consultez la console du serveur pour le détail.";
+        setCommand(restored, 2);
+        rt.bonds().sync(restored);
+        return "OK:Dragon restauré auprès de " + owner.getGameProfile().getName() + " avec son état sauvegardé.";
+    }
+
     /** Restaure l'entite depuis sa derniere sauvegarde NBT complete, sans la soigner ni changer son UUID. */
     private static Entity restoreSnapshot(FactionRuntime rt, ServerPlayer owner, UUID dragonId) {
         DragonRecord rec = rt.service().dragon(dragonId);
