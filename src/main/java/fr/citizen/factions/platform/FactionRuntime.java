@@ -87,6 +87,7 @@ public final class FactionRuntime {
             if (e != null && e.isAlive()) Primordial.tickBreath(e);
         }
         PrimordialRecall.tick(this);
+        DragonCare.tickRecall(this);
         if (ticks % 20 == 0) bonds.tickSecond();
         if (ticks % 200 == 0) bonds.tickSlow();
         if (ticks % 40 == 0) { GradeAuras.refresh(this); health.sync(); }
@@ -174,6 +175,7 @@ public final class FactionRuntime {
         @Override public DragonLive dragonLive(UUID player, UUID dragon) { return DragonCare.live(FactionRuntime.this, player, dragon); }
         @Override public String feedDragon(UUID player, UUID dragon, boolean full) { return DragonCare.feed(FactionRuntime.this, player, dragon, full); }
         @Override public String dragonOrder(UUID player, UUID dragon, String order) { return DragonCare.order(FactionRuntime.this, player, dragon, order); }
+        @Override public String recallDragon(UUID player, UUID dragon) { return DragonCare.recall(FactionRuntime.this, player, dragon); }
 
         @Override public void notify(UUID player, String message) {
             ServerPlayer p = server.getPlayerList().getPlayer(player);
