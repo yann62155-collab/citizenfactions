@@ -12,6 +12,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -140,7 +144,13 @@ public final class PrimordialRecall {
                 }
                 continue;
             }
-            if (d == null || !d.isAlive() || DragonDowned.isDowned(d)) { it.remove(); continue; }
+            if (d == null || !d.isAlive()) { it.remove(); continue; }
+            if (DragonDowned.isDowned(d)) {
+                // Ne jamais laisser un dragon a terre avec son IA/gravite desactivees.
+                release(d, true);
+                it.remove();
+                continue;
+            }
             if (f.mode == Mode.ARRIVE) {
                 if (p == null || p.level() != d.level() || f.ticks > ARRIVE_TIMEOUT) { release(d, true); it.remove(); continue; }
                 if (arriveStep(p, d)) {
@@ -170,45 +180,85 @@ public final class PrimordialRecall {
             Vec3 dir = new Vec3(look.x, 0, look.z);
             if (dir.lengthSqr() < 1.0E-4) dir = new Vec3(0, 0, 1);
             Vec3 start = p.position().add(dir.normalize().scale(70)).add(0, 40, 0);
-            d.teleportTo(start.x, Math.min(start.y, d.level().getMaxBuildHeight() - 5), start.z);
+            double startY = Math.min(start.y, d.level().getMaxBuildHeight() - 5);
+            AABB destinationBox = d.getBoundingBox().move(start.x - d.getX(), startY - d.getY(), start.z - d.getZ());
+            if (d.level().noCollision(d, destinationBox)) {
+                d.teleportTo(start.x, startY, start.z);
+                d.hurtMarked = true; // force une mise a jour de position pour les clients qui suivent deja le dragon
+            }
         }
         d.level().playSound(null, d.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.NEUTRAL, 6.0F, 0.7F);
     }
 
-    /** @return vrai quand le dragon est pose. */
+    /** @return vrai quand le dragon est pose dans un volume entierement libre. */
     private static boolean arriveStep(ServerPlayer p, Entity d) {
         Vec3 side = p.getLookAngle().multiply(1, 0, 1);
         if (side.lengthSqr() < 1.0E-4) side = new Vec3(0, 0, 1);
-        Vec3 landXZ = p.position().add(side.normalize().scale(7));
-        int groundY = d.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(landXZ.x), (int) Math.floor(landXZ.z));
-        Vec3 target = new Vec3(landXZ.x, groundY, landXZ.z);
+        Vec3 landXZ = p.position().add(side.normalize().scale(9));
+        int groundY = d.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                (int) Math.floor(landXZ.x), (int) Math.floor(landXZ.z));
+        Vec3 landing = findSafeLanding(d, landXZ.x, landXZ.z);
+        // S'il n'existe pas de place assez grande, le dragon attend en vol au-dessus de la zone.
+        Vec3 target = landing != null ? landing : new Vec3(landXZ.x, groundY + 10, landXZ.z);
         Vec3 pos = d.position();
         Vec3 delta = target.subtract(pos);
         double horiz = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
-        // reste en altitude tant qu'il est loin, puis descend en planant
-        double cruise = Math.max(groundY + Math.min(25, horiz * 0.5), groundY);
+        double cruise = Math.max(target.y + Math.min(25, horiz * 0.5), target.y);
         Vec3 aim = horiz > 3 ? new Vec3(target.x, cruise, target.z) : target;
         Vec3 step = aim.subtract(pos);
         double dist = step.length();
-        if (dist < 1.2 && horiz < 3) {
-            d.moveTo(target.x, target.y, target.z, d.getYRot(), 0F);
-            return true;
+
+        if (dist < 1.2 && horiz < 3 && landing != null) {
+            d.move(MoverType.SELF, target.subtract(d.position()));
+            d.setDeltaMovement(Vec3.ZERO);
+            d.hurtMarked = true;
+            return d.position().distanceToSqr(target) < 1.5;
         }
+        if (dist < 1.0E-4) return false;
+
         Vec3 move = step.scale(Math.min(SPEED, dist) / dist);
         face(d, move);
-        d.moveTo(pos.x + move.x, pos.y + move.y, pos.z + move.z, d.getYRot(), d.getXRot());
-        d.setDeltaMovement(Vec3.ZERO); // on deplace nous-memes : pas de double mouvement
+        // Entity.move applique les collisions du monde ; moveTo teleporterait le dragon a travers les blocs.
+        d.move(MoverType.SELF, move);
+        if (d.horizontalCollision) d.move(MoverType.SELF, new Vec3(0, 0.65, 0));
+        d.setDeltaMovement(Vec3.ZERO);
+        d.hurtMarked = true;
         if (d.tickCount % 12 == 0)
             d.level().playSound(null, d.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 2.5F, 0.7F);
         return false;
     }
 
+    /** Cherche un point d'atterrissage qui laisse passer toute la hitbox reelle du dragon. */
+    private static Vec3 findSafeLanding(Entity d, double x, double z) {
+        ServerLevel level = (ServerLevel) d.level();
+        int originX = (int) Math.floor(x), originZ = (int) Math.floor(z);
+        for (int radius = 0; radius <= 8; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    int bx = originX + dx, bz = originZ + dz;
+                    int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+                    if (y <= level.getMinBuildHeight() || y >= level.getMaxBuildHeight() - 2) continue;
+                    BlockPos floor = new BlockPos(bx, y - 1, bz);
+                    if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) continue;
+                    Vec3 candidate = new Vec3(bx + 0.5, y, bz + 0.5);
+                    AABB box = d.getBoundingBox().move(candidate.subtract(d.position()));
+                    if (level.getWorldBorder().isWithinBounds(BlockPos.containing(candidate))
+                            && level.noCollision(d, box)) return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
     private static void leaveStep(Entity d, Flight f) {
         Vec3 move = f.away.scale(SPEED).add(0, f.ticks < 40 ? 0.55 : 0.15, 0);
+        if (d.horizontalCollision) move = move.add(0, 0.8, 0);
         face(d, move);
-        Vec3 pos = d.position();
-        d.moveTo(pos.x + move.x, Math.min(pos.y + move.y, d.level().getMaxBuildHeight() - 10), pos.z + move.z, d.getYRot(), d.getXRot());
-        d.setDeltaMovement(Vec3.ZERO); // on deplace nous-memes : pas de double mouvement
+        move = new Vec3(move.x, Math.min(move.y, d.level().getMaxBuildHeight() - 10 - d.getY()), move.z);
+        d.move(MoverType.SELF, move);
+        d.setDeltaMovement(Vec3.ZERO);
+        d.hurtMarked = true;
         if (f.ticks == 1) d.level().playSound(null, d.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.NEUTRAL, 5.0F, 0.8F);
         if (d.tickCount % 12 == 0) d.level().playSound(null, d.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 2.5F, 0.7F);
     }
