@@ -20,8 +20,21 @@ public final class PrimordialState {
     private PrimordialState() { }
 
     public static String kind(Entity e) {
-        Map<UUID, String> m = e.level().isClientSide() ? CLIENT : SERVER;
-        return m.get(e.getUUID());
+        if (e == null) return null;
+        UUID id = e.getUUID();
+        if (e.level().isClientSide()) return CLIENT.get(id);
+
+        // Le NBT de l'entite est la source de verite. La map serveur n'est qu'un cache :
+        // EntityLeaveLevelEvent peut la vider pendant un transfert ou un rechargement.
+        String cached = SERVER.get(id);
+        if (cached != null) return cached;
+        String persisted = e.getPersistentData()
+                .getCompound(BondSystem.NBT_ROOT).getString(Primordial.NBT_KEY);
+        if (!persisted.isEmpty()) {
+            SERVER.put(id, persisted);
+            return persisted;
+        }
+        return null;
     }
 
     /** Multiplicateur de taille a appliquer a ce dragon (1 = normal). */
