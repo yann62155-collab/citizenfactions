@@ -31,6 +31,9 @@ public interface UiEnv {
     /** Ordre donne au dragon depuis le menu : poser, epaule, suivre, rester. @return message pour le joueur. */
     default String dragonOrder(UUID player, UUID dragon, String order) { return "Indisponible."; }
 
+    /** Rappelle le dragon du joueur, y compris depuis une zone non chargee. */
+    default String recallDragon(UUID player, UUID dragon) { return "Indisponible."; }
+
     /** Previent les membres connectes d'une faction ayant le droit indique (ex. : nouvelle demande). */
     void notifyFaction(String factionId, fr.citizen.factions.core.FactionPermission perm, String message);
 }
