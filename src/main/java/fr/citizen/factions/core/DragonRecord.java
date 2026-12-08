@@ -20,6 +20,8 @@ public final class DragonRecord {
     private int stage;
     private String primordial = "";
     private boolean downed;
+    /** Derniere sauvegarde NBT complete du dragon, pour le restaurer s il disparait. */
+    private String snapshot = "";
     private long lastSeen;
     private final Map<UUID, Bond> bonds = new LinkedHashMap<>();
 
@@ -42,6 +44,8 @@ public final class DragonRecord {
     public String primordial() { return primordial; }
     public boolean downed() { return downed; }
     public void downed(boolean d) { downed = d; }
+    public String snapshot() { return snapshot; }
+    public void snapshot(String value) { snapshot = value == null ? "" : value; }
     public void primordial(String factionId) { this.primordial = factionId == null ? "" : factionId; }
 
     public Bond bond(UUID player) { return bonds.getOrDefault(player, Bond.NONE); }

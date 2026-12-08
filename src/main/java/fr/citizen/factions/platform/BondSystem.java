@@ -85,6 +85,14 @@ public final class BondSystem {
         String prim = PrimordialState.kind(dragon);
         d.primordial(prim == null ? "" : prim);
         d.downed(DragonDowned.isDowned(dragon));
+        try {
+            CompoundTag snapshot = dragon.saveWithoutId(new CompoundTag());
+            snapshot.putString("id", String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(dragon.getType())));
+            snapshot.putUUID("UUID", dragon.getUUID());
+            d.snapshot(snapshot.toString());
+        } catch (RuntimeException ex) {
+            CitizenFactions.LOGGER.warn("Impossible de sauvegarder l'etat complet du dragon {}.", dragon.getUUID(), ex);
+        }
         d.seen(dragon.level().dimension().location().toString(), dragon.getBlockX(), dragon.getBlockY(), dragon.getBlockZ(), System.currentTimeMillis());
         d.bonds().clear();
         d.bonds().putAll(readBonds(dragon));
