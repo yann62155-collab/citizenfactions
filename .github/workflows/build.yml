@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, master, 'fix/**']
+    branches: [main, master, 'fix/**', 'feature/**']
   workflow_dispatch:
 
 permissions:
