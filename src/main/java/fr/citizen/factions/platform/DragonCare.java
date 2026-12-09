@@ -170,6 +170,34 @@ public final class DragonCare {
         }
     }
 
+    /** Crée un dragon de feu vert apprivoisé pour un joueur, avec un lien initial réglable. */
+    static String adminCreateEmerald(FactionRuntime rt, ServerPlayer owner, int bondPercent) {
+        if (bondPercent < 0 || bondPercent > 100) return "Le lien doit être compris entre 0 et 100.";
+        var type = net.minecraft.world.entity.EntityType.byString("iceandfire:fire_dragon");
+        if (type.isEmpty()) return "Type iceandfire:fire_dragon introuvable. Vérifiez que Ice and Fire est installé.";
+        Entity dragon = type.get().create(owner.serverLevel());
+        if (dragon == null) return "Impossible de créer le dragon.";
+        Vec3 look = owner.getLookAngle().multiply(1, 0, 1);
+        if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
+        Vec3 pos = owner.position().add(look.normalize().scale(5));
+        dragon.moveTo(pos.x, owner.getY(), pos.z, owner.getYRot(), 0F);
+        if (!(dragon instanceof TamableAnimal tame)) return "Le dragon Ice and Fire n'est pas compatible avec l'apprivoisement attendu.";
+        try {
+            dragon.getClass().getMethod("setVariant", int.class).invoke(dragon, 1);
+            dragon.getClass().getMethod("setAgeInDays", int.class).invoke(dragon, 25);
+        } catch (ReflectiveOperationException ex) {
+            return "Impossible de définir la variante verte ou l'âge du dragon : " + ex.getMessage();
+        }
+        tame.setTame(true, true);
+        tame.setOwnerUUID(owner.getUUID());
+        if (!owner.serverLevel().addFreshEntity(dragon)) return "Le serveur a refusé l'apparition du dragon.";
+        long now = System.currentTimeMillis();
+        BondSystem.writeBond(dragon, owner.getUUID(), new fr.citizen.factions.core.Bond(bondPercent, now, now));
+        rt.bonds().sync(dragon);
+        return "OK:Dragon de feu vert (émeraude) créé pour " + owner.getGameProfile().getName()
+                + " avec un lien initial de " + bondPercent + " %.";
+    }
+
     /** Restauration administrative d'un dragon absent depuis sa dernière sauvegarde NBT. */
     static String adminRestore(FactionRuntime rt, ServerPlayer owner, UUID dragonId) {
         DragonRecord rec = rt.service().dragon(dragonId);
