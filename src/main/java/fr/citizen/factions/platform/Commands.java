@@ -221,7 +221,8 @@ public final class Commands {
             return 1;
         }))));
 
-        a.then(literal("dragon").then(adminCreateDragon()));
+        a.then(literal("dragon")
+                .then(adminCreateDragon())
                 .executes(c -> run(c, (cc, rt) -> {
                     if (!(cc.getSource().getEntity() instanceof ServerPlayer p)) return fail(cc, "Indiquez l'UUID du dragon depuis la console.");
                     Entity d = lookedDragon(p);
