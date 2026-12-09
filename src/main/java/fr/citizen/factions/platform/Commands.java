@@ -93,8 +93,9 @@ public final class Commands {
         root.then(admin());
         var node = d.register(root);
         d.register(literal("faction").executes(c -> open(c, "main")).redirect(node));
-        // menu des dragons du joueur (etat, faim, nourrir)
-        d.register(literal("dragon").executes(c -> open(c, "dragons")));
+        // Menu des dragons et alias direct de création admin
+        d.register(literal("dragon").executes(c -> open(c, "dragons"))
+                .then(adminCreateDragon()));
         // dragon primordial : appel et promenade (Primodiau de la faction)
         d.register(literal("primordial")
                 .executes(c -> { c.getSource().sendSuccess(PrimordialRecall::help, false); return 1; })
@@ -220,20 +221,7 @@ public final class Commands {
             return 1;
         }))));
 
-        a.then(literal("dragon")
-                .then(literal("creer")
-                        .then(argument("joueur", StringArgumentType.word()).suggests(PLAYERS)
-                                .then(argument("couleur", StringArgumentType.word())
-                                        .then(argument("lien", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 100))
-                                                .executes(c -> run(c, (cc, rt) -> {
-                                                    String color = StringArgumentType.getString(cc, "couleur");
-                                                    if (!color.equalsIgnoreCase("emerald") && !color.equalsIgnoreCase("emeraude") && !color.equalsIgnoreCase("émeraude"))
-                                                        return fail(cc, "Couleur non reconnue. Utilisez emerald pour le dragon de feu vert.");
-                                                    ServerPlayer owner = rt.server().getPlayerList().getPlayerByName(StringArgumentType.getString(cc, "joueur"));
-                                                    if (owner == null) return fail(cc, "Le joueur doit être connecté pour recevoir son dragon.");
-                                                    String result = DragonCare.adminCreateEmerald(rt, owner, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(cc, "lien"));
-                                                    return result.startsWith("OK:") ? ok(cc, result.substring(3)) : fail(cc, result);
-                                                }))))))
+        a.then(literal("dragon").then(adminCreateDragon()));
                 .executes(c -> run(c, (cc, rt) -> {
                     if (!(cc.getSource().getEntity() instanceof ServerPlayer p)) return fail(cc, "Indiquez l'UUID du dragon depuis la console.");
                     Entity d = lookedDragon(p);
@@ -266,6 +254,22 @@ public final class Commands {
         a.then(emblems());
         a.then(literal("sauvegarder").executes(c -> run(c, (cc, rt) -> { rt.saveNow(); return ok(cc, "Données des factions sauvegardées."); })));
         return a;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> adminCreateDragon() {
+        return literal("creer").requires(Admins::is)
+                .then(argument("joueur", StringArgumentType.word()).suggests(PLAYERS)
+                        .then(argument("couleur", StringArgumentType.word())
+                                .then(argument("lien", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 100))
+                                        .executes(c -> run(c, (cc, rt) -> {
+                                            String color = StringArgumentType.getString(cc, "couleur");
+                                            if (!color.equalsIgnoreCase("emerald") && !color.equalsIgnoreCase("emeraude") && !color.equalsIgnoreCase("émeraude"))
+                                                return fail(cc, "Couleur non reconnue. Utilisez emerald pour le dragon de feu vert.");
+                                            ServerPlayer owner = rt.server().getPlayerList().getPlayerByName(StringArgumentType.getString(cc, "joueur"));
+                                            if (owner == null) return fail(cc, "Le joueur doit être connecté pour recevoir son dragon.");
+                                            String result = DragonCare.adminCreateEmerald(rt, owner, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(cc, "lien"));
+                                            return result.startsWith("OK:") ? ok(cc, result.substring(3)) : fail(cc, result);
+                                        })))));
     }
 
     private static final SuggestionProvider<CommandSourceStack> PRIMORDIAL_FACTIONS =
