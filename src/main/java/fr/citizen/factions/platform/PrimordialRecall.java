@@ -28,6 +28,8 @@ public final class PrimordialRecall {
 
     private static final class Flight {
         final UUID dragon, player;
+        /** « Votre dragon primordial » ou « Votre dragon » (messages). */
+        String label = "Votre dragon primordial";
         Mode mode;
         int ticks;
         Vec3 away;
@@ -48,9 +50,25 @@ public final class PrimordialRecall {
     public static String call(FactionRuntime rt, ServerPlayer p) {
         DragonRecord rec = findPrimordial(rt, p);
         if (rec == null) return lastError;
-        if (FLIGHTS.containsKey(rec.uuid())) return "Votre dragon primordial est déjà en vol.";
+        return callRecord(rt, p, rec, "Votre dragon primordial");
+    }
+
+    /**
+     * Rappel de n'importe quel dragon du joueur (menu /dragon). Les jeunes dragons, qui ne volent pas, et ceux d'une
+     * autre dimension sont ramenes directement pres du joueur ; les autres arrivent en volant.
+     */
+    public static String callDragon(FactionRuntime rt, ServerPlayer p, UUID dragon) {
+        DragonRecord rec = rt.service().dragon(dragon);
+        if (rec == null) return "Dragon inconnu.";
+        if (rec.downed()) return "Votre dragon est à terre : un Dragonnier ou un Chasseur de dragon doit le sauver.";
+        return callRecord(rt, p, rec, rec.primordial().isBlank() ? "Votre dragon" : "Votre dragon primordial");
+    }
+
+    private static String callRecord(FactionRuntime rt, ServerPlayer p, DragonRecord rec, String label) {
+        if (FLIGHTS.containsKey(rec.uuid())) return label + " est déjà en route.";
         Entity d = rt.bonds().find(rec.uuid());
         Flight f = new Flight(rec.uuid(), p.getUUID(), Mode.ARRIVE);
+        f.label = label;
         if (d == null) {
             // dragon dans une zone non chargee : on charge sa derniere position connue
             ServerLevel lvl = levelOf(rt, rec.dimension());
@@ -60,10 +78,14 @@ public final class PrimordialRecall {
             f.forcedX = rec.x() >> 4;
             f.forcedZ = rec.z() >> 4;
             lvl.setChunkForced(f.forcedX, f.forcedZ, true);
-        } else if (d.level() != p.level()) {
-            return "Votre dragon primordial est dans une autre dimension.";
         } else if (!d.getPassengers().isEmpty()) {
-            return "Quelqu'un monte déjà votre dragon primordial.";
+            return "Quelqu'un monte déjà " + label.toLowerCase() + ".";
+        } else if (d.getVehicle() == p) {
+            return label + " est déjà sur votre épaule.";
+        } else if (needsTeleport(p, d)) {
+            DragonCare.bringTo(d, p);
+            rt.bonds().sync(d);
+            return null;
         }
         FLIGHTS.put(rec.uuid(), f);
         if (d != null) startArrive(p, d);
@@ -125,8 +147,10 @@ public final class PrimordialRecall {
             if (f.mode == Mode.WAIT_LOAD) {
                 if (d != null && p != null) {
                     unforce(f);
-                    if (d.level() != p.level()) {
-                        rt.message(p, "Votre dragon primordial est dans une autre dimension.");
+                    if (needsTeleport(p, d)) {
+                        DragonCare.bringTo(d, p);
+                        rt.bonds().sync(d);
+                        rt.message(p, f.label + " vous a rejoint.");
                         it.remove();
                         continue;
                     }
@@ -135,7 +159,7 @@ public final class PrimordialRecall {
                     startArrive(p, d);
                 } else if (f.ticks > LOAD_TIMEOUT || p == null) {
                     unforce(f);
-                    if (p != null) rt.message(p, "Votre dragon primordial ne répond pas (introuvable à sa dernière position connue).");
+                    if (p != null) rt.message(p, f.label + " ne répond pas (introuvable à sa dernière position connue).");
                     it.remove();
                 }
                 continue;
@@ -149,7 +173,7 @@ public final class PrimordialRecall {
                     it.remove();
                     ((ServerLevel) d.level()).sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 0.5, d.getZ(), 40, 2, 0.3, 2, 0.05);
                     d.level().playSound(null, d.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 3.0F, 0.6F);
-                    rt.message(p, "Votre dragon primordial s'est posé près de vous.");
+                    rt.message(p, f.label + " s'est posé près de vous.");
                 }
             } else {
                 leaveStep(d, f);
@@ -161,6 +185,11 @@ public final class PrimordialRecall {
                 }
             }
         }
+    }
+
+    /** Jeune dragon (ne vole pas encore) ou autre dimension : on le ramene directement. */
+    private static boolean needsTeleport(ServerPlayer p, Entity d) {
+        return d.level() != p.level() || DragonBridge.info(d).stage() <= 2;
     }
 
     private static void startArrive(ServerPlayer p, Entity d) {

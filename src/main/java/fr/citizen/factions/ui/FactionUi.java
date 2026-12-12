@@ -87,6 +87,13 @@ public final class FactionUi {
                 env.notify(t, "Votre demande pour rejoindre une faction a été refusée.");
                 return "Demande refusée.";
             }
+            case "recall" -> {
+                UUID dragon = uuid(p.get("dragon"));
+                DragonRecord d = s.dragon(dragon);
+                if (d == null || (!a.uuid().equals(d.owner()) && !a.admin())) throw new FactionException("Ce n'est pas votre dragon.");
+                if (s.factionOf(a.uuid()) == null && !a.admin()) throw new FactionException("Vous n'appartenez à aucune faction : vous ne pouvez pas avoir de dragon.");
+                return env.recallDragon(a.uuid(), dragon);
+            }
             case "order" -> {
                 UUID dragon = uuid(p.get("dragon"));
                 DragonRecord d = s.dragon(dragon);
@@ -396,6 +403,10 @@ public final class FactionUi {
             b.line("Lien : " + BondMath.percent(v) + " — " + BondMath.tier(v), v >= 50 ? "g" : "r", "");
             b.m(t.equals(d.owner()) ? "Propriétaire : vous" + (self ? "" : " (ce joueur)") : "Propriétaire : autre joueur");
             UiEnv.DragonLive live = self ? env.dragonLive(a.uuid(), d.uuid()) : null;
+            boolean far = live == null || live.distance() < 0 || live.distance() > 24;
+            if (self && t.equals(d.owner()) && far && !d.downed())
+                b.line("Votre dragon est loin : faites-le revenir auprès de vous.", "g", "",
+                        b.act("Appeler", "recall", "dragon", d.uuid().toString()));
             if (live != null) {
                 b.line("Faim : " + bar(live.hunger(), 100) + " " + live.hunger() + " / 100", live.hunger() < 25 ? "r" : live.hunger() < 60 ? "g" : "v", "",
                         b.act("Nourrir", "feed", "dragon", d.uuid().toString(), "full", "0"),

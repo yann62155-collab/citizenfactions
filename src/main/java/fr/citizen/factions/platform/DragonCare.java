@@ -74,7 +74,7 @@ public final class DragonCare {
         }
     }
 
-    private static void bringTo(Entity d, ServerPlayer owner) {
+    static void bringTo(Entity d, ServerPlayer owner) {
         Vec3 look = owner.getLookAngle().multiply(1, 0, 1);
         if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
         Vec3 spot = owner.position().subtract(look.normalize().scale(2.5)); // juste derriere le joueur

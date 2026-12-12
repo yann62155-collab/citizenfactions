@@ -174,6 +174,13 @@ public final class FactionRuntime {
         @Override public BondSettings bond() { return Config.bond(); }
         @Override public DragonLive dragonLive(UUID player, UUID dragon) { return DragonCare.live(FactionRuntime.this, player, dragon); }
         @Override public String feedDragon(UUID player, UUID dragon, boolean full) { return DragonCare.feed(FactionRuntime.this, player, dragon, full); }
+        @Override public String recallDragon(UUID player, UUID dragon) {
+            ServerPlayer p = server.getPlayerList().getPlayer(player);
+            if (p == null) return "Joueur introuvable.";
+            String err = PrimordialRecall.callDragon(FactionRuntime.this, p, dragon);
+            if (err != null) throw new FactionException(err);
+            return "Vous appelez votre dragon… Il arrive !";
+        }
         @Override public String dragonOrder(UUID player, UUID dragon, String order) { return DragonCare.order(FactionRuntime.this, player, dragon, order); }
 
         @Override public void notify(UUID player, String message) {

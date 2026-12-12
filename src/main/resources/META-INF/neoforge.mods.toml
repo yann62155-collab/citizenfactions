@@ -4,7 +4,7 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "citizenfactions"
-version = "1.8.1"
+version = "1.8.2"
 displayName = "Citizen Factions"
 authors = "Citizen"
 description = '''
