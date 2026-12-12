@@ -82,6 +82,7 @@ public final class DragonCare {
         if (d.level() == target) d.teleportTo(spot.x, owner.getY(), spot.z);
         else d.teleportTo(target, spot.x, owner.getY(), spot.z, Set.of(), owner.getYRot(), 0F);
         target.sendParticles(ParticleTypes.POOF, spot.x, owner.getY() + 0.5, spot.z, 12, 0.4, 0.3, 0.4, 0.02);
+        ClientResync.later(d); // sinon le maitre peut ne pas le voir avant de se reconnecter
     }
 
     // ================================================================== etat et repas
@@ -150,6 +151,7 @@ public final class DragonCare {
                 Vec3 spot = p.position().add(look.normalize().scale(1.5));
                 d.teleportTo(spot.x, p.getY(), spot.z);
                 setCommand(d, 2);
+                ClientResync.later(d);
                 return "Vous posez votre dragon à terre : il vous suit.";
             }
             case "epaule" -> {
@@ -166,10 +168,11 @@ public final class DragonCare {
             case "suivre" -> {
                 if (d.getVehicle() == p) return "Votre dragon est déjà sur votre épaule.";
                 setCommand(d, 2);
+                ClientResync.later(d);
                 return "Votre dragon vous suit.";
             }
             case "rester" -> {
-                if (d.getVehicle() == p) d.stopRiding();
+                if (d.getVehicle() == p) { d.stopRiding(); ClientResync.later(d); }
                 setCommand(d, 1);
                 return "Votre dragon reste ici.";
             }

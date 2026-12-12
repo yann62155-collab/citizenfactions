@@ -65,7 +65,7 @@ public final class FactionRuntime {
     public static void stop() {
         FactionRuntime rt = current;
         current = null;
-        if (rt != null) { PrimordialRecall.stopAll(rt); DragonCare.stop(); rt.saveNow(); }
+        if (rt != null) { PrimordialRecall.stopAll(rt); DragonCare.stop(); ClientResync.clear(); rt.saveNow(); }
     }
 
     public MinecraftServer server() { return server; }
@@ -87,6 +87,7 @@ public final class FactionRuntime {
             if (e != null && e.isAlive()) Primordial.tickBreath(e);
         }
         PrimordialRecall.tick(this);
+        ClientResync.tick(this);
         if (ticks % 20 == 0) bonds.tickSecond();
         if (ticks % 200 == 0) bonds.tickSlow();
         if (ticks % 40 == 0) { GradeAuras.refresh(this); health.sync(); }
