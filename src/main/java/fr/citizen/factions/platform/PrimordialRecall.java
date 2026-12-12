@@ -145,6 +145,7 @@ public final class PrimordialRecall {
                 if (p == null || p.level() != d.level() || f.ticks > ARRIVE_TIMEOUT) { release(d, true); it.remove(); continue; }
                 if (arriveStep(p, d)) {
                     release(d, false);
+                    ClientResync.later(d);
                     it.remove();
                     ((ServerLevel) d.level()).sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 0.5, d.getZ(), 40, 2, 0.3, 2, 0.05);
                     d.level().playSound(null, d.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 3.0F, 0.6F);
@@ -171,6 +172,7 @@ public final class PrimordialRecall {
             if (dir.lengthSqr() < 1.0E-4) dir = new Vec3(0, 0, 1);
             Vec3 start = p.position().add(dir.normalize().scale(70)).add(0, 40, 0);
             d.teleportTo(start.x, Math.min(start.y, d.level().getMaxBuildHeight() - 5), start.z);
+            ClientResync.later(d);
         }
         d.level().playSound(null, d.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.NEUTRAL, 6.0F, 0.7F);
     }
