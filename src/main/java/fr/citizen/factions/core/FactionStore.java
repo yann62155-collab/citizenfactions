@@ -60,6 +60,7 @@ public final class FactionStore {
         s.members.clear(); s.members.putAll(fresh.members);
         s.requests.clear(); s.requests.addAll(fresh.requests);
         s.dragons.clear(); s.dragons.putAll(fresh.dragons);
+        s.deletedDragons.clear(); s.deletedDragons.addAll(fresh.deletedDragons);
     }
 
     public void save(FactionService s) throws IOException {
@@ -144,6 +145,9 @@ public final class FactionStore {
             ds.add(m);
         }
         root.put("dragons", ds);
+        List<Object> del = new ArrayList<>();
+        for (UUID u : s.deletedDragons) del.add(u.toString());
+        root.put("deletedDragons", del);
         return Json.write(root);
     }
 
@@ -197,6 +201,15 @@ public final class FactionStore {
                         new Bond(v instanceof Number n ? n.doubleValue() : 0, num(bm, "ride"), num(bm, "upd")));
             }
             s.dragons.put(d.uuid(), d);
+        }
+        readDeleted(root, s);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void readDeleted(Map<String, Object> root, FactionService s) {
+        Object o = root.get("deletedDragons");
+        if (o instanceof List<?> l) for (Object x : l) {
+            try { s.deletedDragons.add(UUID.fromString(String.valueOf(x))); } catch (IllegalArgumentException ignored) { }
         }
     }
 

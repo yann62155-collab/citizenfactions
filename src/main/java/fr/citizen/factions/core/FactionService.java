@@ -412,6 +412,23 @@ public final class FactionService {
 
     public void forgetDragon(UUID dragon) { if (dragons.remove(dragon) != null) dirty = true; }
 
+    /** Dragons supprimes par un admin alors qu'ils n'etaient pas charges : ils seront retires a leur prochain chargement. */
+    final Set<UUID> deletedDragons = new LinkedHashSet<>();
+
+    /** Supprime la fiche du dragon et, s'il n'est pas charge, le marque pour suppression a son prochain chargement. */
+    public void deleteDragon(UUID dragon, boolean pending) {
+        dragons.remove(dragon);
+        if (pending) deletedDragons.add(dragon);
+        dirty = true;
+    }
+
+    /** Vrai (et oublie la marque) si ce dragon doit etre retire a son chargement. */
+    public boolean consumeDeleted(UUID dragon) {
+        if (!deletedDragons.remove(dragon)) return false;
+        dirty = true;
+        return true;
+    }
+
     // ================================================================== validation
 
     private static String checkId(String id, String what) {

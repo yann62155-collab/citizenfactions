@@ -237,6 +237,43 @@ public final class Commands {
                     return dragonInfo(cc, rt, rec);
                 }))));
 
+        a.then(literal("supprimerdragon").then(argument("joueur", StringArgumentType.word()).suggests(PLAYERS)
+                .executes(c -> run(c, (cc, rt) -> {
+                    UiEnv.PlayerRef ref = player(cc, rt);
+                    List<DragonRecord> ds = ownedDragons(rt, ref.uuid());
+                    if (ds.isEmpty()) return fail(cc, ref.name() + " n'a aucun dragon.");
+                    line(cc, "== Dragons de " + ref.name() + " ==", ChatFormatting.GOLD);
+                    for (int i = 0; i < ds.size(); i++) line(cc, (i + 1) + ". " + dragonText(ds.get(i), ref.uuid()), ChatFormatting.YELLOW);
+                    line(cc, "Supprimer : /factions admin supprimerdragon " + ref.name() + " <numéro|tous>", ChatFormatting.GRAY);
+                    return 1;
+                }))
+                .then(argument("quoi", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("tous", "1", "2", "3"), b))
+                        .executes(c -> run(c, (cc, rt) -> {
+                            UiEnv.PlayerRef ref = player(cc, rt);
+                            List<DragonRecord> ds = ownedDragons(rt, ref.uuid());
+                            if (ds.isEmpty()) return fail(cc, ref.name() + " n'a aucun dragon.");
+                            String quoi = StringArgumentType.getString(cc, "quoi");
+                            List<DragonRecord> targets = new ArrayList<>();
+                            if (quoi.equalsIgnoreCase("tous")) targets.addAll(ds);
+                            else {
+                                int n;
+                                try { n = Integer.parseInt(quoi); } catch (NumberFormatException e) { return fail(cc, "Indiquez un numéro de la liste ou « tous »."); }
+                                if (n < 1 || n > ds.size()) return fail(cc, "Numéro invalide (1 à " + ds.size() + ").");
+                                targets.add(ds.get(n - 1));
+                            }
+                            int now = 0, later = 0;
+                            StringJoiner names = new StringJoiner(", ");
+                            for (DragonRecord d : targets) {
+                                names.add(d.displayName());
+                                if (deleteDragon(rt, d)) now++; else later++;
+                            }
+                            ServerPlayer owner = rt.server().getPlayerList().getPlayer(ref.uuid());
+                            if (owner != null) rt.message(owner, "Un administrateur a retiré votre dragon : " + names + ".");
+                            return ok(cc, "Dragon(s) supprimé(s) pour " + ref.name() + " : " + names
+                                    + (later > 0 ? " (" + later + " dans une zone non chargée : retiré(s) à son prochain chargement)" : "") + ".");
+                        })))));
+
         a.then(primordial());
         a.then(grades());
         a.then(emblems());
@@ -414,6 +451,28 @@ public final class Commands {
     private static void notify(FactionRuntime rt, UiEnv.PlayerRef ref, String msg) {
         ServerPlayer p = rt.server().getPlayerList().getPlayer(ref.uuid());
         if (p != null) rt.message(p, msg);
+    }
+
+    /** Dragons dont le joueur est proprietaire (ordre stable pour la numerotation). */
+    private static List<DragonRecord> ownedDragons(FactionRuntime rt, UUID player) {
+        List<DragonRecord> out = new ArrayList<>();
+        for (DragonRecord d : rt.service().dragonsOf(player)) if (player.equals(d.owner())) out.add(d);
+        return out;
+    }
+
+    /** @return vrai si le dragon etait charge et a ete retire tout de suite. */
+    private static boolean deleteDragon(FactionRuntime rt, DragonRecord rec) {
+        Entity d = rt.bonds().find(rec.uuid());
+        if (d != null) {
+            d.ejectPassengers();
+            if (d.isPassenger()) d.stopRiding();
+            Primordial.forget(d);
+            d.discard();
+            rt.service().deleteDragon(rec.uuid(), false);
+            return true;
+        }
+        rt.service().deleteDragon(rec.uuid(), true);
+        return false;
     }
 
     private static int dragonInfo(CommandContext<CommandSourceStack> c, FactionRuntime rt, DragonRecord d) {

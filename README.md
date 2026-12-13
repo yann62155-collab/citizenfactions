@@ -147,6 +147,7 @@ Administrateurs (op niveau 4 par défaut, ou `adminPlayers` dans la config) :
 /factions admin transferer <joueur> <faction>
 /factions admin grade <joueur> <grade>
 /factions admin liste | membres <faction> | joueur <joueur>
+/factions admin supprimerdragon <joueur> [numéro|tous]   liste les dragons du joueur, puis supprime celui choisi (ou tous)
 /factions admin dragon [uuid]                     dragon regardé / monté, ou par UUID : espèce, couleur, lien
 /factions admin grades <faction> [creer <nom> | renommer <grade> <nom> | supprimer <grade> | monter <grade> | descendre <grade> | permission <grade> <PERM> <true|false>]
 /factions admin emblemes [creer <id> <nom> | couleurs <id> <#RRGGBB> <#RRGGBB> | forme <id> ECU|ROND|LOSANGE|BANNIERE | motif <id> UNI|BANDE|CROIX|CHEVRON|MOITIE | symbole <id> <car> | supprimer <id>]

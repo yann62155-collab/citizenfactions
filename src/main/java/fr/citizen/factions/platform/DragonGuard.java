@@ -140,6 +140,7 @@ public final class DragonGuard {
         FactionRuntime rt = FactionRuntime.current();
         if (rt == null) return;
         Entity d = e.getEntity();
+        if (rt.service().consumeDeleted(d.getUUID())) { e.setCanceled(true); return; } // supprime par un admin
         Primordial.onLoaded(d);
         boolean known = rt.service().dragon(d.getUUID()) != null;
         boolean tamed = d instanceof TamableAnimal t && t.isTame();
