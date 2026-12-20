@@ -75,7 +75,7 @@ Le Primodiau de la faction dirige son primordial :
 
 ## Auras de grade (avec Citizen Aura 1.2.0+)
 
-Alpha : **éclair blanc** ; Primodiau Dragonnier : **éclair bleu clair** ; Primodiau Chasseur : **éclair rouge**. Mis à jour toutes les 2 secondes
+Alpha : **éclair bleu ciel + bleu foncé** ; Primodiau Dragonnier : **éclair bleu clair** ; Primodiau Chasseur : **éclair rouge**. Mis à jour toutes les 2 secondes
 (changement de grade, exclusion…). Réglable dans `[auras] gradeAuras`. Une aura donnée à la main avec `/aura donner` reste prioritaire.
 
 ## Points de vie (compteur au lieu des cœurs)
