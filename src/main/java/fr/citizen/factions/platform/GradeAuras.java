@@ -15,7 +15,7 @@ import java.util.UUID;
 final class GradeAuras {
     private static final String SOURCE = "citizenfactions";
     private static boolean resolved;
-    private static Method set, clear;
+    private static Method set, set2, clear;
 
     private GradeAuras() { }
 
@@ -26,6 +26,8 @@ final class GradeAuras {
         try {
             Class<?> api = Class.forName("fr.citizen.aura.api.CitizenAuraApi");
             set = api.getMethod("setAutomatic", UUID.class, String.class, String.class, int.class, String.class);
+            try { set2 = api.getMethod("setAutomatic", UUID.class, String.class, String.class, int.class, int.class, String.class); }
+            catch (NoSuchMethodException old) { set2 = null; }
             clear = api.getMethod("clearAutomatic", UUID.class, String.class);
             CitizenFactions.LOGGER.info("Citizen Factions : auras de grade activées via Citizen Aura.");
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -44,9 +46,15 @@ final class GradeAuras {
             try {
                 if (spec == null) { clear.invoke(null, p.getUUID(), SOURCE); continue; }
                 String[] colorStyle = spec.split(":", 2);
-                int rgb = Integer.parseInt(colorStyle[0].replace("#", "").strip(), 16);
+                String[] cols = colorStyle[0].split("\\+", 2);
+                int rgb = Integer.parseInt(cols[0].replace("#", "").strip(), 16);
                 String style = colorStyle.length > 1 ? colorStyle[1].strip() : "eclair";
-                set.invoke(null, p.getUUID(), p.getGameProfile().getName(), SOURCE, rgb, style);
+                if (cols.length > 1 && set2 != null) {
+                    int rgb2 = Integer.parseInt(cols[1].replace("#", "").strip(), 16);
+                    set2.invoke(null, p.getUUID(), p.getGameProfile().getName(), SOURCE, rgb, rgb2, style);
+                } else {
+                    set.invoke(null, p.getUUID(), p.getGameProfile().getName(), SOURCE, rgb, style);
+                }
             } catch (ReflectiveOperationException | RuntimeException e) {
                 CitizenFactions.LOGGER.debug("Aura de grade impossible pour {} : {}", p.getGameProfile().getName(), e.toString());
             }

@@ -104,10 +104,11 @@ public final class Config {
 
         b.comment("Auras de grade, affichées par le mod Citizen Aura (s'il est installé)").push("auras");
         GRADE_AURAS = b.comment("« grade=RRGGBB:style » pour toutes les factions, ou « faction/grade=RRGGBB:style » pour une seule (prioritaire).",
+                        " Deux couleurs qui alternent : RRGGBB+RRGGBB (Citizen Aura 1.3.0 minimum).",
                         " Styles : eclair, orbite, spirale, halo.",
                         " Une aura donnée à la main avec /aura donner reste prioritaire.")
-                .defineListAllowEmpty("gradeAuras", List.of("alpha=FFFFFF:eclair", "dragonnier/primodiau=8FD8FF:eclair", "chasseur/primodiau=E02020:eclair"),
-                        () -> "alpha=FFFFFF:eclair", o -> o instanceof String);
+                .defineListAllowEmpty("gradeAuras", List.of("alpha=5AB4FF+1E3A8A:eclair", "dragonnier/primodiau=8FD8FF:eclair", "chasseur/primodiau=E02020:eclair"),
+                        () -> "alpha=5AB4FF+1E3A8A:eclair", o -> o instanceof String);
         b.pop();
 
         b.comment("Dragons à terre : au lieu de mourir, un dragon apprivoisé reste au sol (carcasse) jusqu'à ce qu'on le sauve").push("aterre");
