@@ -105,9 +105,9 @@ public final class Config {
         b.comment("Auras de grade, affichées par le mod Citizen Aura (s'il est installé)").push("auras");
         GRADE_AURAS = b.comment("« grade=RRGGBB:style » pour toutes les factions, ou « faction/grade=RRGGBB:style » pour une seule (prioritaire).",
                         " Deux couleurs qui alternent : RRGGBB+RRGGBB (Citizen Aura 1.3.0 minimum).",
-                        " Styles : eclair, orbite, spirale, halo.",
+                        " Styles : eclair, foudre, foudre_calme, orbite, spirale, halo (foudre : Citizen Aura 1.4.0 minimum).",
                         " Une aura donnée à la main avec /aura donner reste prioritaire.")
-                .defineListAllowEmpty("gradeAuras", List.of("alpha=5AB4FF+1E3A8A:eclair", "dragonnier/primodiau=8FD8FF:eclair", "chasseur/primodiau=E02020:eclair"),
+                .defineListAllowEmpty("gradeAuras", List.of("alpha=5AB4FF+1E3A8A:eclair", "dragonnier/primodiau=0F52BA:foudre", "chasseur/primodiau=E02020:foudre"),
                         () -> "alpha=5AB4FF+1E3A8A:eclair", o -> o instanceof String);
         b.pop();
 

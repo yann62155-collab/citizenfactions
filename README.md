@@ -73,9 +73,9 @@ Le Primodiau de la faction dirige son primordial :
 /primordial promener   il décolle, s'éloigne puis vole librement
 ```
 
-## Auras de grade (avec Citizen Aura 1.2.0+)
+## Auras de grade (avec Citizen Aura 1.2.0+, foudre : 1.4.0+)
 
-Alpha : **éclair bleu ciel + bleu foncé** ; Primodiau Dragonnier : **éclair bleu clair** ; Primodiau Chasseur : **éclair rouge**. Mis à jour toutes les 2 secondes
+Alpha : **éclair bleu ciel + bleu foncé** ; Primodiau Dragonnier : **foudre bleu saphir** ; Primodiau Chasseur : **foudre rouge**. Mis à jour toutes les 2 secondes
 (changement de grade, exclusion…). Réglable dans `[auras] gradeAuras`. Une aura donnée à la main avec `/aura donner` reste prioritaire.
 
 ## Points de vie (compteur au lieu des cœurs)
