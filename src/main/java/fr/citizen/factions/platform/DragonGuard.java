@@ -51,6 +51,12 @@ public final class DragonGuard {
         if (!DragonBridge.isDragon(target) || !(target instanceof LivingEntity dragon)) return null;
         if (DragonDowned.isDowned(target)) return DragonDowned.interact(p, dragon, stack, hand == InteractionHand.MAIN_HAND);
         DragonBridge.Info info = DragonBridge.info(target);
+        if (ModItems.isHunterSaddle(stack)) return hand == InteractionHand.MAIN_HAND ? hunterSaddle(p, rt, target, info, stack) : InteractionResult.FAIL;
+        String wild = wildDeny(p, rt, info);
+        if (wild != null) {
+            if (hand == InteractionHand.MAIN_HAND) rt.message(p, wild);
+            return InteractionResult.FAIL;
+        }
         boolean mine = info.tamed() && p.getUUID().equals(info.owner());
         if (mine) rt.bonds().sync(target); // le dragon apparait dans « Mes dragons » meme s'il n'a jamais ete monte
         boolean mountAttempt = mine && stack.isEmpty() && !p.isShiftKeyDown() && !p.isPassenger();
@@ -73,6 +79,79 @@ public final class DragonGuard {
             }
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ Book of Dragons
+
+    /** Dragon Book of Dragons sauvage : seules les factions qui peuvent avoir des dragons « normaux » l'apprivoisent. */
+    private static String wildDeny(ServerPlayer p, FactionRuntime rt, DragonBridge.Info info) {
+        if (!DragonBridge.isBod(info.entity()) || info.tamed() || !Config.get(Config.BOD_WILD_LOCK)) return null;
+        if (Config.get(Config.ADMIN_BYPASS) && Admins.is(p)) return null;
+        Faction f = rt.service().factionOf(p.getUUID());
+        if (f == null) return "Vous n'appartenez à aucune faction : vous ne pouvez pas apprivoiser de dragon.";
+        if (f.rule().allows(false)) return null;
+        if (f.rule().allows(true)) return "Un Chasseur de dragon n'apprivoise pas un dragon : domptez-le avec la Selle du Chasseur.";
+        return "Votre faction ne peut pas avoir de dragon.";
+    }
+
+    /** Selle du Chasseur : dompte sur-le-champ un dragon Book of Dragons sauvage, qui devient un dragon de Chasseur. */
+    private static InteractionResult hunterSaddle(ServerPlayer p, FactionRuntime rt, Entity target, DragonBridge.Info info, ItemStack stack) {
+        if (!DragonBridge.isBod(target)) {
+            rt.message(p, "La Selle du Chasseur ne fonctionne que sur les dragons de Book of Dragons.");
+            return InteractionResult.FAIL;
+        }
+        if (Primordial.of(target) != null) {
+            rt.message(p, "Un dragon primordial ne se dompte pas.");
+            return InteractionResult.FAIL;
+        }
+        if (info.tamed()) {
+            rt.message(p, p.getUUID().equals(info.owner()) ? "Ce dragon est déjà le vôtre." : "Ce dragon a déjà un maître.");
+            return InteractionResult.FAIL;
+        }
+        boolean bypass = Config.get(Config.ADMIN_BYPASS) && Admins.is(p);
+        Faction f = rt.service().factionOf(p.getUUID());
+        if (!bypass && (f == null || !f.rule().allows(true))) {
+            rt.message(p, "Seuls les Chasseurs de dragon savent se servir de cette selle.");
+            return InteractionResult.FAIL;
+        }
+        if (!DragonBridge.tameBod(target, p)) {
+            rt.message(p, "Le dragon se dérobe… La selle n'a pas pu être posée (rien n'a été consommé).");
+            return InteractionResult.FAIL;
+        }
+        DragonBridge.markHunter(target, true);
+        if (!p.getAbilities().instabuild) stack.shrink(1);
+        rt.bonds().sync(target);
+        String name = target.hasCustomName() ? target.getCustomName().getString() : DragonBridge.info(target).variantLabel();
+        rt.message(p, "Vous avez dompté " + name + " avec la Selle du Chasseur. Il vous obéit désormais.");
+        if (p.level() instanceof ServerLevel sl)
+            sl.playSound(null, target.blockPosition(), net.minecraft.sounds.SoundEvents.HORSE_SADDLE, net.minecraft.sounds.SoundSource.PLAYERS, 1.0f, 0.7f);
+        return InteractionResult.SUCCESS;
+    }
+
+    private static final java.util.Set<Entity> BOD_LOADED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /**
+     * Filet de securite (toutes les 2 s) : Book of Dragons peut apprivoiser par un geste qui ne passe pas par les evenements.
+     * Un dragon apprivoise par quelqu'un qui n'en a pas le droit redevient sauvage.
+     */
+    static void tickBod(FactionRuntime rt) {
+        if (!Config.get(Config.BOD_WILD_LOCK)) return;
+        for (Entity d : new java.util.ArrayList<>(BOD_LOADED)) {
+            if (!d.isAlive() || d.isRemoved()) { BOD_LOADED.remove(d); continue; }
+            if (Primordial.of(d) != null) continue;
+            DragonBridge.Info info = DragonBridge.info(d);
+            if (!info.tamed() || info.owner() == null) continue;
+            ServerPlayer owner = rt.server().getPlayerList().getPlayer(info.owner());
+            if (owner == null) continue;
+            String deny = rt.bonds().denyReason(owner, info);
+            if (deny == null) {
+                if (rt.service().dragon(d.getUUID()) == null) rt.bonds().sync(d); // nouveau dragon : il apparait dans /dragon
+                continue;
+            }
+            DragonBridge.untameBod(d);
+            rt.message(owner, "Ce dragon refuse de vous suivre et retourne à l'état sauvage. " + deny);
+            rt.bonds().sync(d);
+        }
     }
 
     // ------------------------------------------------------------------ filet de securite : la monte elle-meme
@@ -116,8 +195,13 @@ public final class DragonGuard {
     }
 
     private static boolean eggDenied(ServerPlayer p, ItemStack stack) {
-        if (!Config.get(Config.BLOCK_EGGS) || !DragonBridge.isEgg(stack)) return false;
+        if (!DragonBridge.isEgg(stack)) return false;
         FactionRuntime rt = FactionRuntime.current();
+        if (rt != null && !Config.get(Config.IAF_DRAGONS)) {
+            rt.message(p, "Les dragons d'Ice and Fire n'existent plus dans ce royaume : cet œuf ne peut pas éclore.");
+            return true;
+        }
+        if (!Config.get(Config.BLOCK_EGGS)) return false;
         if (rt == null || Config.get(Config.ADMIN_BYPASS) && Admins.is(p)) return false;
         Faction f = rt.service().factionOf(p.getUUID());
         if (f == null) {
@@ -136,20 +220,35 @@ public final class DragonGuard {
     // ------------------------------------------------------------------ cycle de vie des dragons
 
     public static void onJoin(EntityJoinLevelEvent e) {
-        if (e.getLevel().isClientSide() || !DragonBridge.isDragon(e.getEntity())) return;
+        if (e.getLevel().isClientSide()) return;
+        if (!Config.get(Config.IAF_DRAGONS) && "iceandfire:dragon_egg".equals(DragonBridge.typeId(e.getEntity()))) {
+            e.setCanceled(true); // plus aucun dragon Ice and Fire ne peut eclore
+            return;
+        }
+        if (!DragonBridge.isDragon(e.getEntity())) return;
         FactionRuntime rt = FactionRuntime.current();
         if (rt == null) return;
         Entity d = e.getEntity();
         if (rt.service().consumeDeleted(d.getUUID())) { e.setCanceled(true); return; } // supprime par un admin
         Primordial.onLoaded(d);
+        if (!Config.get(Config.IAF_DRAGONS) && DragonBridge.isIceAndFire(d) && Primordial.of(d) == null) {
+            // Ice and Fire ne sert plus que pour ses armures : ses dragons disparaissent (sauf les primordiaux)
+            rt.service().forgetDragon(d.getUUID());
+            e.setCanceled(true);
+            return;
+        }
+        if (DragonBridge.isBod(d)) BOD_LOADED.add(d);
         boolean known = rt.service().dragon(d.getUUID()) != null;
-        boolean tamed = d instanceof TamableAnimal t && t.isTame();
+        boolean tamed = DragonBridge.info(d).tamed();
         // on ne suit que les dragons apprivoises ou deja lies : les dragons sauvages ne sont pas enregistres
         if (known || tamed || !BondSystem.readBonds(d).isEmpty()) rt.bonds().sync(d);
     }
 
     public static void onLeave(EntityLeaveLevelEvent e) {
-        if (!e.getLevel().isClientSide() && DragonBridge.isDragon(e.getEntity())) Primordial.forget(e.getEntity());
+        if (!e.getLevel().isClientSide() && DragonBridge.isDragon(e.getEntity())) {
+            Primordial.forget(e.getEntity());
+            BOD_LOADED.remove(e.getEntity());
+        }
     }
 
     public static void onStartTracking(PlayerEvent.StartTracking e) {

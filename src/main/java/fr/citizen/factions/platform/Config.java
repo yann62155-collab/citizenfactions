@@ -19,6 +19,8 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue BLOCK_INTERACTIONS;
     public static final ModConfigSpec.BooleanValue UNTAME_FACTIONLESS;
     public static final ModConfigSpec.BooleanValue ADMIN_BYPASS;
+    public static final ModConfigSpec.BooleanValue IAF_DRAGONS;
+    public static final ModConfigSpec.BooleanValue BOD_WILD_LOCK;
 
     public static final ModConfigSpec.DoubleValue GAIN_PER_MINUTE;
     public static final ModConfigSpec.DoubleValue LOSS_PER_HOUR;
@@ -76,6 +78,13 @@ public final class Config {
                 .define("untameDragonsOfFactionlessOwners", false);
         ADMIN_BYPASS = b.comment("Les administrateurs des factions ignorent les règles des dragons (utile pour la modération).")
                 .define("adminsBypassRules", true);
+        IAF_DRAGONS = b.comment("Dragons d'Ice and Fire autorisés. false : ils n'existent plus (supprimés au chargement, œufs bloqués),",
+                        " le mod Ice and Fire ne sert plus que pour ses armures. Les dragons primordiaux sont conservés.",
+                        " Les dragons viennent alors de Book of Dragons.")
+                .define("iceAndFireDragons", false);
+        BOD_WILD_LOCK = b.comment("Book of Dragons : seuls les membres d'une faction dont la règle le permet peuvent apprivoiser un dragon sauvage",
+                        " (Dragonniers). Les Chasseurs domptent avec la Selle du Chasseur, donnée par un admin.")
+                .define("bookOfDragonsTamingRules", true);
         b.pop();
 
         b.comment("Lien entre un joueur et son dragon").push("bond");

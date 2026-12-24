@@ -31,13 +31,14 @@ public class CitizenFactions {
 
     public CitizenFactions(IEventBus modBus, ModContainer container) {
         modBus.addListener(Network::register);
+        fr.citizen.factions.platform.ModItems.ITEMS.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
 
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> Commands.register(e.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> {
-            if (!ModList.get().isLoaded("iceandfire"))
-                LOGGER.warn("Citizen Factions : le mod Ice and Fire (iceandfire) n'est pas détecté. Les factions fonctionnent, mais aucun dragon ne sera reconnu.");
+            if (!ModList.get().isLoaded("bookofdragons") && !ModList.get().isLoaded("iceandfire"))
+                LOGGER.warn("Citizen Factions : ni Book of Dragons ni Ice and Fire ne sont détectés. Les factions fonctionnent, mais aucun dragon ne sera reconnu.");
             FactionRuntime.start(e.getServer());
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> FactionRuntime.stop());

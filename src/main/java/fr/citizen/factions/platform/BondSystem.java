@@ -108,6 +108,11 @@ public final class BondSystem {
             return null;
         }
         if (!f.rule().allows(info.corrupted())) {
+            if (DragonBridge.isBod(info.entity())) return switch (f.rule()) {
+                case NON_CORROMPUS -> "Faction " + f.name() + " : ce dragon a été dompté par un Chasseur de dragon.";
+                case CORROMPUS -> "Faction " + f.name() + " : vous ne pouvez monter que les dragons domptés avec la Selle du Chasseur.";
+                default -> "Faction " + f.name() + " : vous n'avez le droit de monter aucun dragon.";
+            };
             return switch (f.rule()) {
                 case NON_CORROMPUS -> "Faction " + f.name() + " : vous ne pouvez pas monter un dragon corrompu (" + info.variantLabel() + ").";
                 case CORROMPUS -> "Faction " + f.name() + " : vous ne pouvez monter que les dragons corrompus (Noir, Gris, Cuivre).";
@@ -243,7 +248,12 @@ public final class BondSystem {
     /** Toutes les 10 secondes : mise a jour des fiches des dragons charges et option « dragons sans faction ». */
     void tickSlow() {
         boolean untame = Config.get(Config.UNTAME_FACTIONLESS);
+        boolean iaf = Config.get(Config.IAF_DRAGONS);
         for (DragonRecord rec : new ArrayList<>(rt.service().dragons())) {
+            if (!iaf && rec.primordial().isBlank() && java.util.Set.of("fire", "ice", "lightning").contains(rec.species())) {
+                rt.service().forgetDragon(rec.uuid()); // dragon Ice and Fire : il n'existe plus
+                continue;
+            }
             Entity e = find(rec.uuid());
             if (e == null || !e.isAlive()) continue;
             sync(e);

@@ -9,7 +9,7 @@ règles de monte des dragons **Ice and Fire** et lien progressif joueur / dragon
 | Modloader | NeoForge **21.1.215** (exactement) |
 | Java | 21 |
 | Mod ID | `citizenfactions` |
-| Compatibilité | Ice and Fire: Dragons (Unofficial Port) — modId `iceandfire` |
+| Compatibilité | Book of Dragons — modId `bookofdragons` (dragons) ; Ice and Fire — modId `iceandfire` (armures, dragons primordiaux) |
 
 ## Installation
 
@@ -20,6 +20,22 @@ règles de monte des dragons **Ice and Fire** et lien progressif joueur / dragon
 
 Données : `world/citizenfactions/factions.json` (+ `factions.json.bak`, copie de secours automatique).
 Configuration : `world/serverconfig/citizenfactions-server.toml` (serveur) et `config/citizenfactions-client.toml` (position de la barre).
+
+
+## Book of Dragons (depuis 1.9.0)
+
+Les dragons du royaume viennent de **Book of Dragons**. Les dragons d'Ice and Fire n'existent plus
+(`iceAndFireDragons = false`) : ils sont retirés au chargement, leurs œufs ne peuvent plus éclore et ils disparaissent
+de « Mes dragons ». Le mod Ice and Fire reste installé pour ses armures. Les dragons primordiaux sont conservés.
+
+- Un dragon Book of Dragons est reconnu par sa classe (`DragonBase`), jamais par son nom.
+- Sans faction : impossible d'apprivoiser, de monter ou de garder un dragon.
+- **Dragonniers** : apprivoisent les dragons sauvages normalement (rituel de Book of Dragons).
+- **Chasseurs de dragon** : ne peuvent pas apprivoiser normalement. Ils domptent un dragon sauvage d'un clic droit avec la
+  **Selle du Chasseur** (donnée par un admin : `/give <joueur> citizenfactions:selle_chasseur`, consommée à l'usage).
+  Le dragon est dompté sur-le-champ, sellé, et devient un dragon de Chasseur : seuls les Chasseurs peuvent le monter.
+- Filet de sécurité : un dragon apprivoisé par un joueur qui n'en a pas le droit redevient sauvage.
+- Lien, `/dragon`, rappel et dragon à terre fonctionnent comme avant.
 
 ## Règles
 

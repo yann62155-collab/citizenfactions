@@ -69,6 +69,7 @@ public final class DragonRecord {
     public String displayName() {
         if (!customName.isBlank()) return customName;
         if (!primordial.isBlank()) return speciesLabel() + " primordial";
+        if (species.equals("bod") && !variant.isBlank()) return variant;
         return speciesLabel() + (variant.isBlank() ? "" : " " + variant);
     }
 
