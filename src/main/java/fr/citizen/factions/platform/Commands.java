@@ -237,6 +237,15 @@ public final class Commands {
                     return dragonInfo(cc, rt, rec);
                 }))));
 
+        a.then(literal("retirericeandfire").executes(c -> run(c, (cc, rt) -> {
+            int n = DragonGuard.purgeIceAndFire(rt);
+            line(cc, n + " dragon(s) Ice and Fire retiré(s) des zones chargées. Les autres disparaîtront dès que leur zone se chargera.",
+                    ChatFormatting.GOLD);
+            if (Config.get(Config.IAF_DRAGONS))
+                line(cc, "Attention : iceAndFireDragons = true dans la config, ils peuvent encore apparaître.", ChatFormatting.RED);
+            return 1;
+        })));
+
         a.then(literal("supprimerdragon").then(argument("joueur", StringArgumentType.word()).suggests(PLAYERS)
                 .executes(c -> run(c, (cc, rt) -> {
                     UiEnv.PlayerRef ref = player(cc, rt);

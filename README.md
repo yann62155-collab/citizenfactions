@@ -34,6 +34,8 @@ de « Mes dragons ». Le mod Ice and Fire reste installé pour ses armures. Les 
 - **Chasseurs de dragon** : ne peuvent pas apprivoiser normalement. Ils domptent un dragon sauvage d'un clic droit avec la
   **Selle du Chasseur** (donnée par un admin : `/give <joueur> citizenfactions:selle_chasseur`, consommée à l'usage).
   Le dragon est dompté sur-le-champ, sellé, et devient un dragon de Chasseur : seuls les Chasseurs peuvent le monter.
+- Les dragons Ice and Fire sont bloqués à l'apparition, retirés au chargement de leur zone et balayés toutes les 10 s.
+  `/factions admin retirericeandfire` retire immédiatement tous ceux des zones chargées.
 - Filet de sécurité : un dragon apprivoisé par un joueur qui n'en a pas le droit redevient sauvage.
 - Lien, `/dragon`, rappel et dragon à terre fonctionnent comme avant.
 

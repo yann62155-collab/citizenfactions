@@ -154,6 +154,39 @@ public final class DragonGuard {
         }
     }
 
+    // ------------------------------------------------------------------ Ice and Fire : plus de dragons
+
+    /**
+     * Retire tous les dragons Ice and Fire (et leurs oeufs eclos) actuellement charges, sauf les primordiaux.
+     * Ceux des zones non chargees sont retires des que leur chunk se charge (voir onJoin).
+     * @return nombre d'entites retirees
+     */
+    public static int purgeIceAndFire(FactionRuntime rt) {
+        int n = 0;
+        for (ServerLevel level : rt.server().getAllLevels()) {
+            java.util.List<Entity> found = new java.util.ArrayList<>();
+            for (Entity e : level.getAllEntities()) {
+                if (e == null || e.isRemoved()) continue;
+                if ("iceandfire:dragon_egg".equals(DragonBridge.typeId(e))
+                        || DragonBridge.isIceAndFire(e) && Primordial.of(e) == null) found.add(e);
+            }
+            for (Entity e : found) {
+                e.ejectPassengers();
+                e.stopRiding();
+                rt.service().forgetDragon(e.getUUID());
+                e.discard();
+                n++;
+            }
+        }
+        return n;
+    }
+
+    static void tickIceAndFire(FactionRuntime rt) {
+        if (Config.get(Config.IAF_DRAGONS)) return;
+        int n = purgeIceAndFire(rt);
+        if (n > 0) fr.citizen.factions.CitizenFactions.LOGGER.info("Citizen Factions : {} dragon(s) Ice and Fire retiré(s).", n);
+    }
+
     // ------------------------------------------------------------------ filet de securite : la monte elle-meme
 
     public static void onMount(EntityMountEvent e) {

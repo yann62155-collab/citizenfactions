@@ -93,6 +93,7 @@ public final class FactionRuntime {
         if (ticks % 40 == 0) { GradeAuras.refresh(this); health.sync(); }
         if (ticks % 20 == 10) EggMarkers.tick(this);
         if (ticks % 40 == 20) DragonGuard.tickBod(this);
+        if (ticks % 200 == 100) DragonGuard.tickIceAndFire(this);
         if (ticks % 100 == 50) DragonCare.tickFollow(this);
         if (ticks % 100 == 0 && service.dirty()) saveNow();
         if (ticks % 1200 == 0) rate.clear();
