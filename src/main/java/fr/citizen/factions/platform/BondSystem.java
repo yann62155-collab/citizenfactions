@@ -68,6 +68,33 @@ public final class BondSystem {
         dragon.getPersistentData().put(NBT_ROOT, root);
     }
 
+    /** Liens fixes par un admin pour des dragons pas encore charges : appliques a leur chargement. */
+    private static final Map<UUID, Map<UUID, Double>> PENDING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Fixe le lien d'un joueur avec un dragon (0 a 100). @return vrai si le dragon etait charge. */
+    public boolean setBond(UUID dragonId, UUID player, double value) {
+        double v = BondMath.clamp(value);
+        long now = System.currentTimeMillis();
+        Entity d = find(dragonId);
+        if (d != null) {
+            writeBond(d, player, new Bond(v, now, now));
+            sync(d);
+            return true;
+        }
+        PENDING.computeIfAbsent(dragonId, k -> new java.util.concurrent.ConcurrentHashMap<>()).put(player, v);
+        DragonRecord rec = rt.service().dragon(dragonId);
+        if (rec != null) { rec.bonds().put(player, new Bond(v, now, now)); rt.service().markDirty(); }
+        return false;
+    }
+
+    /** A appeler quand un dragon se charge. */
+    static void applyPending(Entity d) {
+        Map<UUID, Double> m = PENDING.remove(d.getUUID());
+        if (m == null) return;
+        long now = System.currentTimeMillis();
+        m.forEach((p, v) -> writeBond(d, p, new Bond(v, now, now)));
+    }
+
     /** Lien actuel (abandon compris) d'un joueur avec ce dragon charge. */
     public double bondOf(Entity dragon, UUID player) {
         if (Primordial.of(dragon) != null) return 100; // un primordial est toujours pleinement lie

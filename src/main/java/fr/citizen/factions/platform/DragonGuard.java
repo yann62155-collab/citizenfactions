@@ -271,6 +271,7 @@ public final class DragonGuard {
             return;
         }
         if (DragonBridge.isBod(d)) BOD_LOADED.add(d);
+        BondSystem.applyPending(d);
         boolean known = rt.service().dragon(d.getUUID()) != null;
         boolean tamed = DragonBridge.info(d).tamed();
         // on ne suit que les dragons apprivoises ou deja lies : les dragons sauvages ne sont pas enregistres

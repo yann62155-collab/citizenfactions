@@ -246,6 +246,13 @@ public final class Commands {
             return 1;
         })));
 
+        a.then(literal("lien").then(argument("joueur", StringArgumentType.word()).suggests(PLAYERS)
+                .then(argument("valeur", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 100))
+                        .executes(c -> run(c, (cc, rt) -> setBondCmd(cc, rt, "tous")))
+                        .then(argument("quoi", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("tous", "1", "2", "3"), b))
+                                .executes(c -> run(c, (cc, rt) -> setBondCmd(cc, rt, StringArgumentType.getString(cc, "quoi"))))))));
+
         a.then(literal("supprimerdragon").then(argument("joueur", StringArgumentType.word()).suggests(PLAYERS)
                 .executes(c -> run(c, (cc, rt) -> {
                     UiEnv.PlayerRef ref = player(cc, rt);
@@ -463,6 +470,27 @@ public final class Commands {
     }
 
     /** Dragons dont le joueur est proprietaire (ordre stable pour la numerotation). */
+    private static int setBondCmd(CommandContext<CommandSourceStack> cc, FactionRuntime rt, String quoi) {
+        UiEnv.PlayerRef ref = player(cc, rt);
+        int value = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(cc, "valeur");
+        List<DragonRecord> ds = ownedDragons(rt, ref.uuid());
+        if (ds.isEmpty()) return fail(cc, ref.name() + " n'a aucun dragon.");
+        List<DragonRecord> targets = new ArrayList<>();
+        if (quoi.equalsIgnoreCase("tous")) targets.addAll(ds);
+        else {
+            int n;
+            try { n = Integer.parseInt(quoi); } catch (NumberFormatException e) { return fail(cc, "Indiquez un numéro de dragon ou « tous »."); }
+            if (n < 1 || n > ds.size()) return fail(cc, "Numéro invalide (1 à " + ds.size() + ") : voir /factions admin supprimerdragon " + ref.name());
+            targets.add(ds.get(n - 1));
+        }
+        for (DragonRecord d : targets) {
+            boolean loaded = rt.bonds().setBond(d.uuid(), ref.uuid(), value);
+            line(cc, "Lien de " + ref.name() + " avec " + d.displayName() + " : " + value + " %"
+                    + (loaded ? "" : " (appliqué dès que le dragon sera chargé)"), ChatFormatting.GREEN);
+        }
+        return targets.size();
+    }
+
     private static List<DragonRecord> ownedDragons(FactionRuntime rt, UUID player) {
         List<DragonRecord> out = new ArrayList<>();
         for (DragonRecord d : rt.service().dragonsOf(player)) if (player.equals(d.owner())) out.add(d);

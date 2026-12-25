@@ -36,6 +36,7 @@ de « Mes dragons ». Le mod Ice and Fire reste installé pour ses armures. Les 
   Le dragon est dompté sur-le-champ, sellé, et devient un dragon de Chasseur : seuls les Chasseurs peuvent le monter.
 - Les dragons Ice and Fire sont bloqués à l'apparition, retirés au chargement de leur zone et balayés toutes les 10 s.
   `/factions admin retirericeandfire` retire immédiatement tous ceux des zones chargées.
+- `/factions admin lien <joueur> <0-100> [numéro|tous]` fixe le lien d'un joueur avec ses dragons (numéros : voir `supprimerdragon <joueur>`).
 - Filet de sécurité : un dragon apprivoisé par un joueur qui n'en a pas le droit redevient sauvage.
 - Lien, `/dragon`, rappel et dragon à terre fonctionnent comme avant.
 
