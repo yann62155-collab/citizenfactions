@@ -101,13 +101,6 @@ public final class FactionUi {
                 if (s.factionOf(a.uuid()) == null && !a.admin()) throw new FactionException("Vous n'appartenez à aucune faction : vous ne pouvez pas avoir de dragon.");
                 return env.dragonOrder(a.uuid(), dragon, p.getOrDefault("o", ""));
             }
-            case "feed" -> {
-                UUID dragon = uuid(p.get("dragon"));
-                DragonRecord d = s.dragon(dragon);
-                if (d == null || (!a.uuid().equals(d.owner()) && !d.bonds().containsKey(a.uuid()) && !a.admin()))
-                    throw new FactionException("Ce n'est pas votre dragon.");
-                return env.feedDragon(a.uuid(), dragon, "1".equals(p.get("full")));
-            }
             case "kick" -> {
                 UUID t = uuid(p.get("target"));
                 Member m = s.kickBy(me, a.admin(), t);
@@ -408,9 +401,6 @@ public final class FactionUi {
                 b.line("Votre dragon est loin : faites-le revenir auprès de vous.", "g", "",
                         b.act("Appeler", "recall", "dragon", d.uuid().toString()));
             if (live != null) {
-                b.line("Faim : " + bar(live.hunger(), 100) + " " + live.hunger() + " / 100", live.hunger() < 25 ? "r" : live.hunger() < 60 ? "g" : "v", "",
-                        b.act("Nourrir", "feed", "dragon", d.uuid().toString(), "full", "0"),
-                        b.act("Rassasier", "feed", "dragon", d.uuid().toString(), "full", "1"));
                 b.n("Vie : " + bar(live.health(), live.maxHealth()) + " " + Math.round(live.health()) + " / " + Math.round(live.maxHealth())
                         + (live.onShoulder() ? "  —  sur votre épaule" : live.distance() < 0 ? "  —  autre dimension" : "  —  à " + Math.round(live.distance()) + " blocs"));
                 if (t.equals(d.owner())) {

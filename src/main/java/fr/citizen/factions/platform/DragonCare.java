@@ -23,7 +23,6 @@ import java.util.*;
  * Soins des dragons :
  * - les jeunes dragons (stade 1 et 2) ne se perdent jamais : s'ils sont loin de leur maitre (ou dans une autre dimension)
  *   et qu'on ne leur a pas ordonne de rester assis, ils le rejoignent (meme depuis une zone non chargee) ;
- * - nourrir son dragon a distance depuis le menu /dragon (viande, et poisson pour les dragons de glace),
  *   avec les memes valeurs qu'Ice and Fire (nutrition x 10 en faim, un dixieme en vie).
  */
 public final class DragonCare {

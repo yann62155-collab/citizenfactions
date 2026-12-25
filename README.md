@@ -125,9 +125,8 @@ consommée ; il revient avec 25 % de vie). Propriétaire, couleur, statut primor
 
 ## Soins des dragons
 
-- **`/dragon`** : menu « Mes dragons » avec la faim (0 à 100), la vie, la distance et le lien de chaque dragon,
-  et les boutons **Nourrir** (1 morceau) et **Rassasier** (jusqu'à 100). Prend la meilleure viande de l'inventaire
-  (poisson accepté pour les dragons de glace), mêmes valeurs qu'Ice and Fire. Dragon à moins de 96 blocs.
+- **`/dragon`** : menu « Mes dragons » avec la vie, la distance et le lien de chaque dragon.
+- Les dragons se nourrissent comme dans Book of Dragons : nourriture jetée au sol près d'eux ou donnée à la main.
 - **Appeler** (dans `/dragon`, quand le dragon est à plus de 24 blocs ou dans une zone non chargée) : le dragon revient
   même de très loin. Il arrive en volant ; les jeunes dragons et ceux d'une autre dimension sont ramenés directement.
 - Ordres depuis `/dragon` : **Poser à terre** (le dragon descend de l'épaule et vous suit), **Sur l'épaule** (stade 1 seulement,
